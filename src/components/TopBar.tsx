@@ -60,12 +60,29 @@ export function TopBar({
       return;
     }
     try {
-      const text = await file.text();
+      const text = (await file.text()).replace(/^\uFEFF/, "");
+      if (text.trim().length === 0) {
+        throw new ResumeValidationError(
+          "The file is empty (0 bytes of text). Export a backup from the app with the Export button and import that file.",
+        );
+      }
       let raw: unknown;
       try {
         raw = JSON.parse(text);
-      } catch {
-        throw new ResumeValidationError("The file is not valid JSON.");
+      } catch (parseError) {
+        const detail = parseError instanceof Error ? parseError.message : "";
+        const where = /position (\d+)/.exec(detail);
+        let location = "";
+        if (where) {
+          const index = Math.min(Number(where[1]), text.length);
+          const before = text.slice(0, index);
+          const line = before.split("\n").length;
+          const column = index - before.lastIndexOf("\n");
+          location = ` near line ${line}, column ${column}`;
+        }
+        throw new ResumeValidationError(
+          `The file isn't valid JSON${location}${detail ? ` (${detail})` : ""}. Open it in a text editor and check for a missing or extra comma, a trailing comma before } or ], single quotes instead of double quotes, or unescaped quotes inside text.`,
+        );
       }
       const snapshot = parseImportPayload(raw);
       useResumeStore.getState().importSnapshot(snapshot);

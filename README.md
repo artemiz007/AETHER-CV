@@ -17,7 +17,7 @@ A futuristic, telemetry-driven resume studio. Edit on the left, watch the live r
 - **Telemetry bar** — live word count, completion percentage, and ATS readability index, all updating as you type.
 - **ATS analyzer** — a client-side engine that scores impact, action verbs, contact details, keyword overlap, and clarity. Paste a target job description to see matched and missing keywords, then jump straight to the section that needs work.
 - **Bullet rewriter** — "Enhance" suggests outcome-first, concise, and metric-led rewrites for any bullet. This is a local preset engine (no network calls); apply a suggestion and the preview and ATS score refresh instantly.
-- **JSON import / export** — export your resume, design, and target job description as a versioned backup, and import it back with strict validation and helpful errors.
+- **JSON import / export** — export your resume, design, and target job description as a versioned backup, and import it back with strict validation. Import also accepts a bare snapshot or bare resume data, and rejected files get a specific reason: the exact field and expected type, the JSON error location, or the detected format (such as a JSON Resume document) with what to change.
 - **Print / Save PDF** — a dedicated print stylesheet renders the crisp Editorial layout on white paper with clean page breaks, whatever theme you are using on screen.
 - **Private by default** — no account, no backend, no analytics. State is persisted to `localStorage` under `aether-cv-v1`.
 
