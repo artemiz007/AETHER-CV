@@ -1,0 +1,329 @@
+"use client";
+
+import { AnimatePresence, motion } from "framer-motion";
+import { ArrowDown, ArrowUp, Plus, Sparkles, Trash2 } from "lucide-react";
+import { TextField } from "@/components/ui/FormControls";
+import { getBulletSignals } from "@/lib/atsAnalyzer";
+import { TEXT_LIMITS } from "@/lib/design";
+import { cn, truncate } from "@/lib/utils";
+import { useResumeStore } from "@/store/useResumeStore";
+import type { Bullet, EnhanceRequest, ExperienceItem } from "@/types/resume";
+import type { DeleteRequest } from "./deleteRequest";
+
+const SPRING = { type: "spring" as const, stiffness: 380, damping: 32, mass: 0.8 };
+
+function BulletRow({
+  bullet,
+  index,
+  exp,
+  onChange,
+  onRemove,
+  onEnhance,
+}: {
+  bullet: Bullet;
+  index: number;
+  exp: ExperienceItem;
+  onChange: (text: string) => void;
+  onRemove: () => void;
+  onEnhance: (request: EnhanceRequest) => void;
+}) {
+  const signals = getBulletSignals(bullet.text);
+  const isEmpty = bullet.text.trim().length === 0;
+  const rows = Math.min(6, Math.max(3, Math.ceil(bullet.text.length / 56)));
+  const roleLabel = exp.role.trim() || "this role";
+
+  return (
+    <motion.div
+      layout="position"
+      className="bullet-row"
+      initial={{ opacity: 0, y: -8, scale: 0.985 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      exit={{ opacity: 0, x: 18, scale: 0.97, transition: { duration: 0.16 } }}
+      transition={SPRING}
+    >
+      <div className="bullet-meta">
+        <span className="bullet-label">Bullet {String(index + 1).padStart(2, "0")}</span>
+        <div className="bullet-flags" aria-live="polite">
+          {isEmpty ? (
+            <span className="bullet-flag is-muted">Empty</span>
+          ) : (
+            <>
+              <span
+                className={cn("bullet-flag", signals.hasMetric ? "is-on" : "is-off")}
+                title={signals.hasMetric ? "Contains a quantified result" : "No number found yet"}
+              >
+                {signals.hasMetric ? "Metric" : "No metric"}
+              </span>
+              <span
+                className={cn("bullet-flag", signals.opensWithVerb ? "is-on" : "is-off")}
+                title={
+                  signals.weakOpener
+                    ? `Opens with “${signals.weakOpener}”`
+                    : signals.opensWithVerb
+                      ? "Opens with an action verb"
+                      : "Open with a strong action verb"
+                }
+              >
+                {signals.opensWithVerb ? "Action verb" : "Verb?"}
+              </span>
+              <span className="bullet-words">{signals.words}w</span>
+            </>
+          )}
+        </div>
+      </div>
+
+      <textarea
+        id={`bullet-${bullet.id}`}
+        className="textarea bullet-input"
+        rows={rows}
+        value={bullet.text}
+        maxLength={TEXT_LIMITS.bullet}
+        placeholder="Led … , delivering … (add a number wherever you can)"
+        aria-label={`Bullet ${index + 1} for ${roleLabel}`}
+        onChange={(event) => onChange(event.target.value)}
+      />
+
+      <div className="bullet-actions">
+        <button
+          type="button"
+          className="btn btn-subtle btn-sm enhance-btn"
+          disabled={isEmpty}
+          title={isEmpty ? "Write a bullet first, then enhance it" : "Open the AI bullet enhancer"}
+          onClick={() =>
+            onEnhance({
+              experienceId: exp.id,
+              bulletId: bullet.id,
+              bulletText: bullet.text,
+              role: exp.role,
+              company: exp.company,
+            })
+          }
+        >
+          <Sparkles size={13} aria-hidden="true" />
+          Enhance
+        </button>
+        <button
+          type="button"
+          className="icon-btn icon-btn-danger"
+          onClick={onRemove}
+          aria-label={`Remove bullet ${index + 1} from ${roleLabel}`}
+          title="Remove bullet"
+        >
+          <Trash2 size={14} aria-hidden="true" />
+        </button>
+      </div>
+    </motion.div>
+  );
+}
+
+export function ExperienceForm({
+  onRequestDelete,
+  onEnhance,
+}: {
+  onRequestDelete: (request: DeleteRequest) => void;
+  onEnhance: (request: EnhanceRequest) => void;
+}) {
+  const experience = useResumeStore((state) => state.data.experience);
+  const addExperience = useResumeStore((state) => state.addExperience);
+  const updateExperience = useResumeStore((state) => state.updateExperience);
+  const removeExperience = useResumeStore((state) => state.removeExperience);
+  const moveExperience = useResumeStore((state) => state.moveExperience);
+  const addBullet = useResumeStore((state) => state.addBullet);
+  const updateBullet = useResumeStore((state) => state.updateBullet);
+  const removeBullet = useResumeStore((state) => state.removeBullet);
+
+  const requestRemoveBullet = (exp: ExperienceItem, bullet: Bullet) => {
+    const roleLabel = exp.role.trim() || "Untitled role";
+    onRequestDelete({
+      title: "Remove this bullet?",
+      description: bullet.text.trim()
+        ? `“${truncate(bullet.text.trim(), 88)}” will be removed from ${roleLabel}.`
+        : `This empty bullet will be removed from ${roleLabel}.`,
+      confirmLabel: "Remove bullet",
+      onConfirm: () => removeBullet(exp.id, bullet.id),
+    });
+  };
+
+  const requestRemoveExperience = (exp: ExperienceItem) => {
+    const roleLabel = exp.role.trim() || "Untitled role";
+    const companyLabel = exp.company.trim() ? ` at ${exp.company.trim()}` : "";
+    onRequestDelete({
+      title: "Remove this role?",
+      description: `${roleLabel}${companyLabel} and its ${exp.bullets.length} bullet${exp.bullets.length === 1 ? "" : "s"} will be removed from the resume. Export a JSON backup first if you might need it again.`,
+      confirmLabel: "Remove role",
+      onConfirm: () => removeExperience(exp.id),
+    });
+  };
+
+  return (
+    <div className="form-stack">
+      {experience.length === 0 ? (
+        <div className="empty-state">
+          <p className="empty-title">No roles yet</p>
+          <p className="empty-copy">
+            Add your most recent role first. Each bullet should pair an action with a measurable result.
+          </p>
+        </div>
+      ) : null}
+
+      <AnimatePresence initial={false}>
+        {experience.map((exp, index) => {
+          const roleLabel = exp.role.trim() || "Untitled role";
+          const companyLabel = exp.company.trim() || "Company not set";
+          return (
+            <motion.article
+              key={exp.id}
+              id={`editor-item-${exp.id}`}
+              layout="position"
+              className="item-card"
+              initial={{ opacity: 0, y: -12, scale: 0.985 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, x: 22, scale: 0.97, transition: { duration: 0.18 } }}
+              transition={SPRING}
+            >
+              <header className="item-head">
+                <span className="item-index">{String(index + 1).padStart(2, "0")}</span>
+                <div className="item-title-wrap">
+                  <h4 className="item-title">{roleLabel}</h4>
+                  <p className="item-sub">
+                    {companyLabel}
+                    {exp.current ? " · Current" : ""}
+                  </p>
+                </div>
+                <div className="item-actions">
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    disabled={index === 0}
+                    onClick={() => moveExperience(exp.id, -1)}
+                    aria-label={`Move ${roleLabel} up`}
+                    title="Move role up"
+                  >
+                    <ArrowUp size={14} aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    disabled={index === experience.length - 1}
+                    onClick={() => moveExperience(exp.id, 1)}
+                    aria-label={`Move ${roleLabel} down`}
+                    title="Move role down"
+                  >
+                    <ArrowDown size={14} aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-btn icon-btn-danger"
+                    onClick={() => requestRemoveExperience(exp)}
+                    aria-label={`Remove ${roleLabel}`}
+                    title="Remove role"
+                  >
+                    <Trash2 size={14} aria-hidden="true" />
+                  </button>
+                </div>
+              </header>
+
+              <div className="item-body">
+                <div className="form-grid cols-2">
+                  <TextField
+                    label="Role title"
+                    value={exp.role}
+                    onValueChange={(value) => updateExperience(exp.id, { role: value })}
+                    placeholder="Senior Product Engineer"
+                    maxLength={TEXT_LIMITS.short}
+                  />
+                  <TextField
+                    label="Company"
+                    value={exp.company}
+                    onValueChange={(value) => updateExperience(exp.id, { company: value })}
+                    placeholder="Arcade Payments"
+                    maxLength={TEXT_LIMITS.short}
+                  />
+                </div>
+
+                <div className="form-grid cols-3">
+                  <TextField
+                    label="Location"
+                    value={exp.location}
+                    onValueChange={(value) => updateExperience(exp.id, { location: value })}
+                    placeholder="San Francisco, CA"
+                    optional
+                    maxLength={TEXT_LIMITS.short}
+                  />
+                  <TextField
+                    label="Start"
+                    value={exp.startDate}
+                    onValueChange={(value) => updateExperience(exp.id, { startDate: value })}
+                    placeholder="YYYY-MM"
+                    optional
+                    maxLength={20}
+                  />
+                  <TextField
+                    label="End"
+                    value={exp.current ? "" : exp.endDate}
+                    onValueChange={(value) => updateExperience(exp.id, { endDate: value })}
+                    placeholder={exp.current ? "Present" : "YYYY-MM"}
+                    optional
+                    disabled={exp.current}
+                    maxLength={20}
+                  />
+                </div>
+
+                <label className="check-row">
+                  <input
+                    type="checkbox"
+                    checked={exp.current}
+                    onChange={(event) =>
+                      updateExperience(exp.id, { current: event.target.checked })
+                    }
+                  />
+                  <span>
+                    I currently work here
+                    <span className="check-hint">End date shows as “Present”.</span>
+                  </span>
+                </label>
+
+                <div className="bullet-head">
+                  <span>Outcome bullets</span>
+                  <span className="bullet-head-count">
+                    {exp.bullets.length} {exp.bullets.length === 1 ? "bullet" : "bullets"}
+                  </span>
+                </div>
+
+                <div className="bullet-list">
+                  <AnimatePresence initial={false}>
+                    {exp.bullets.map((bullet, bulletIndex) => (
+                      <BulletRow
+                        key={bullet.id}
+                        bullet={bullet}
+                        index={bulletIndex}
+                        exp={exp}
+                        onChange={(text) => updateBullet(exp.id, bullet.id, text)}
+                        onRemove={() => requestRemoveBullet(exp, bullet)}
+                        onEnhance={onEnhance}
+                      />
+                    ))}
+                  </AnimatePresence>
+                </div>
+
+                <button
+                  type="button"
+                  className="btn btn-dashed"
+                  onClick={() => addBullet(exp.id)}
+                >
+                  <Plus size={14} aria-hidden="true" />
+                  Add bullet
+                </button>
+              </div>
+            </motion.article>
+          );
+        })}
+      </AnimatePresence>
+
+      <button type="button" className="btn btn-outline add-entry-btn" onClick={addExperience}>
+        <Plus size={15} aria-hidden="true" />
+        Add role
+      </button>
+    </div>
+  );
+}

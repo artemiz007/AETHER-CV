@@ -1,0 +1,240 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { MotionConfig, motion } from "framer-motion";
+import { Eye, PenLine } from "lucide-react";
+import { CanvasPane } from "@/components/canvas/CanvasPane";
+import { PrintResume } from "@/components/canvas/PrintResume";
+import { EditorPane, type EditorTab } from "@/components/editor/EditorPane";
+import { EnhanceModal } from "@/components/editor/EnhanceModal";
+import { TopBar } from "@/components/TopBar";
+import { BootScreen } from "@/components/ui/BootScreen";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { Toast } from "@/components/ui/Toast";
+import { analyzeResume } from "@/lib/atsAnalyzer";
+import { countWords, getAllBullets } from "@/lib/resumeDisplay";
+import { cn } from "@/lib/utils";
+import { useResumeStore } from "@/store/useResumeStore";
+import type { EnhanceRequest, ResumeData, ToastMessage, ToastTone } from "@/types/resume";
+
+const SPRING = { type: "spring" as const, stiffness: 380, damping: 32, mass: 0.8 };
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function computeCompletion(data: ResumeData): number {
+  let earned = 0;
+  let total = 0;
+  const check = (ok: boolean, weight = 1) => {
+    total += weight;
+    if (ok) earned += weight;
+  };
+  const bullets = getAllBullets(data).filter((bullet) => bullet.text.trim().length > 0);
+
+  check(data.profile.fullName.trim().length > 0, 1.5);
+  check(data.profile.headline.trim().length > 0);
+  check(EMAIL_RE.test(data.profile.email.trim()));
+  check(data.profile.phone.trim().length > 0);
+  check(data.profile.location.trim().length > 0);
+  check(data.profile.website.trim().length > 0 || data.profile.linkedin.trim().length > 0);
+  check(countWords(data.profile.summary) >= 25, 1.5);
+  check(data.experience.length > 0, 1.5);
+  check(data.experience.some((exp) => exp.bullets.length >= 2));
+  check(bullets.some((bullet) => /\d/.test(bullet.text)), 1.5);
+  check(bullets.length >= 3);
+  check(data.education.length > 0);
+  check(data.skills.length >= 5);
+  check(data.metrics.length >= 2);
+  check(data.projects.length > 0);
+
+  return Math.round((earned / total) * 100);
+}
+
+function Workspace() {
+  const data = useResumeStore((state) => state.data);
+  const design = useResumeStore((state) => state.design);
+  const targetJD = useResumeStore((state) => state.targetJD);
+  const updateBullet = useResumeStore((state) => state.updateBullet);
+  const loadSample = useResumeStore((state) => state.loadSample);
+  const clearAll = useResumeStore((state) => state.clearAll);
+
+  const [editorTab, setEditorTab] = useState<EditorTab>("content");
+  const [mobilePane, setMobilePane] = useState<"editor" | "preview">("editor");
+  const [enhanceRequest, setEnhanceRequest] = useState<EnhanceRequest | null>(null);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [toast, setToast] = useState<ToastMessage | null>(null);
+  const toastTimer = useRef<number | null>(null);
+
+  const report = useMemo(() => analyzeResume(data, targetJD), [data, targetJD]);
+  const completion = useMemo(() => computeCompletion(data), [data]);
+
+  const notify = useCallback((message: string, tone: ToastTone = "info") => {
+    if (toastTimer.current !== null) window.clearTimeout(toastTimer.current);
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    setToast({ id, message, tone });
+    toastTimer.current = window.setTimeout(
+      () => setToast(null),
+      tone === "error" ? 7000 : 4000,
+    );
+  }, []);
+
+  useEffect(
+    () => () => {
+      if (toastTimer.current !== null) window.clearTimeout(toastTimer.current);
+    },
+    [],
+  );
+
+  const handleOpenAts = useCallback(() => {
+    setEditorTab("ats");
+    setMobilePane("editor");
+  }, []);
+
+  const handleLoadSample = useCallback(() => {
+    loadSample();
+    setEditorTab("content");
+    notify("Sample profile and target role loaded. Your layout settings were kept.", "success");
+  }, [loadSample, notify]);
+
+  const handleConfirmClear = useCallback(() => {
+    clearAll();
+    setConfirmClear(false);
+    setEnhanceRequest(null);
+    setEditorTab("content");
+    notify("All resume content cleared. Layout settings were kept.", "info");
+  }, [clearAll, notify]);
+
+  const handleApplyRewrite = useCallback(
+    (experienceId: string, bulletId: string, text: string) => {
+      updateBullet(experienceId, bulletId, text);
+      notify("Bullet updated. The live preview and ATS score refreshed.", "success");
+    },
+    [updateBullet, notify],
+  );
+
+  const handlePrint = useCallback(() => {
+    window.print();
+  }, []);
+
+  return (
+    <>
+      <div className="app-shell">
+        <TopBar
+          data={data}
+          report={report}
+          completion={completion}
+          onOpenAts={handleOpenAts}
+          onPrint={handlePrint}
+          onNotify={notify}
+        />
+
+        <div className="mobile-switch" role="tablist" aria-label="Workspace pane">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mobilePane === "editor"}
+            className={cn("mobile-switch-btn", mobilePane === "editor" && "is-active")}
+            onClick={() => setMobilePane("editor")}
+          >
+            {mobilePane === "editor" ? (
+              <motion.span
+                layoutId="mobile-pane-pill"
+                className="mobile-switch-pill"
+                transition={SPRING}
+                aria-hidden="true"
+              />
+            ) : null}
+            <PenLine size={14} aria-hidden="true" />
+            <span>Editor</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mobilePane === "preview"}
+            className={cn("mobile-switch-btn", mobilePane === "preview" && "is-active")}
+            onClick={() => setMobilePane("preview")}
+          >
+            {mobilePane === "preview" ? (
+              <motion.span
+                layoutId="mobile-pane-pill"
+                className="mobile-switch-pill"
+                transition={SPRING}
+                aria-hidden="true"
+              />
+            ) : null}
+            <Eye size={14} aria-hidden="true" />
+            <span>Live preview</span>
+            <span className="mobile-switch-score">{report.overall}</span>
+          </button>
+        </div>
+
+        <div className="workspace">
+          <div
+            className={cn(
+              "workspace-pane editor-slot",
+              mobilePane !== "editor" && "is-hidden-mobile",
+            )}
+          >
+            <EditorPane
+              activeTab={editorTab}
+              onTabChange={setEditorTab}
+              report={report}
+              onOpenEnhancer={setEnhanceRequest}
+              onLoadSample={handleLoadSample}
+              onRequestClear={() => setConfirmClear(true)}
+              onNotify={notify}
+            />
+          </div>
+          <div
+            className={cn(
+              "workspace-pane canvas-slot",
+              mobilePane !== "preview" && "is-hidden-mobile",
+            )}
+          >
+            <CanvasPane data={data} design={design} />
+          </div>
+        </div>
+
+        <Toast toast={toast} onDismiss={() => setToast(null)} />
+      </div>
+
+      <EnhanceModal
+        request={enhanceRequest}
+        onClose={() => setEnhanceRequest(null)}
+        onApply={handleApplyRewrite}
+      />
+
+      <ConfirmDialog
+        open={confirmClear}
+        title="Clear every section?"
+        description="This removes your profile, summary, experience, education, skills, projects, impact metrics, and target job description from this browser. Your layout settings stay as they are. Export a JSON backup first if you might need this content."
+        confirmLabel="Clear all content"
+        cancelLabel="Keep my resume"
+        onCancel={() => setConfirmClear(false)}
+        onConfirm={handleConfirmClear}
+      />
+
+      <PrintResume data={data} design={design} />
+    </>
+  );
+}
+
+export default function ResumeStudio() {
+  const [hydrated, setHydrated] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    Promise.resolve(useResumeStore.persist.rehydrate())
+      .catch(() => undefined)
+      .finally(() => {
+        if (active) setHydrated(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  return (
+    <MotionConfig reducedMotion="user">
+      {hydrated ? <Workspace /> : <BootScreen />}
+    </MotionConfig>
+  );
+}

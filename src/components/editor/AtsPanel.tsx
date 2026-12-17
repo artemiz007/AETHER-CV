@@ -1,0 +1,352 @@
+"use client";
+
+import { useState } from "react";
+import { motion } from "framer-motion";
+import { Check, Minus, ShieldCheck, Sparkles } from "lucide-react";
+import { SAMPLE_JOB_DESCRIPTION } from "@/lib/sampleResume";
+import { TEXT_LIMITS } from "@/lib/design";
+import { countWords } from "@/lib/resumeDisplay";
+import { cn } from "@/lib/utils";
+import { useResumeStore } from "@/store/useResumeStore";
+import type { AnalyzerIssue, AtsReport, LevelBand, ToastTone } from "@/types/resume";
+
+const RING_RADIUS = 34;
+const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
+const VISIBLE_ISSUES = 5;
+
+const BAND_COPY: Record<LevelBand, string> = {
+  Elite: "Elite signal. Keep every claim specific, honest, and easy to verify in an interview.",
+  Strong: "Strong signal. A few focused edits will tighten the story and the scan.",
+  Developing: "Developing signal. Clear the high-priority fixes below first.",
+  Entry: "Early signal. Start with a target role, outcome bullets, and complete contact details.",
+};
+
+const SEVERITY_LABEL: Record<AnalyzerIssue["severity"], string> = {
+  high: "High priority",
+  medium: "Medium priority",
+  low: "Low priority",
+};
+
+export function AtsPanel({
+  report,
+  onNavigate,
+  onNotify,
+}: {
+  report: AtsReport;
+  onNavigate: (target: NonNullable<AnalyzerIssue["target"]>) => void;
+  onNotify: (message: string, tone?: ToastTone) => void;
+}) {
+  const targetJD = useResumeStore((state) => state.targetJD);
+  const setTargetJD = useResumeStore((state) => state.setTargetJD);
+  const [showAllIssues, setShowAllIssues] = useState(false);
+
+  const visibleIssues = showAllIssues
+    ? report.issues
+    : report.issues.slice(0, VISIBLE_ISSUES);
+  const hiddenIssueCount = report.issues.length - visibleIssues.length;
+  const dashOffset = RING_CIRCUMFERENCE * (1 - report.overall / 100);
+  const jdWords = countWords(targetJD);
+
+  const [highCount, mediumCount, lowCount] = [
+    report.issues.filter((issue) => issue.severity === "high").length,
+    report.issues.filter((issue) => issue.severity === "medium").length,
+    report.issues.filter((issue) => issue.severity === "low").length,
+  ];
+
+  return (
+    <div className="ats-panel">
+      <section className="ats-card score-card" aria-labelledby="ats-score-title">
+        <div className="score-main">
+          <div className="score-ring-wrap">
+            <svg
+              className="score-ring"
+              viewBox="0 0 88 88"
+              role="img"
+              aria-label={`ATS readiness ${report.overall} out of 100, band ${report.band}`}
+            >
+              <defs>
+                <linearGradient id="ats-score-gradient" x1="10" y1="78" x2="78" y2="10" gradientUnits="userSpaceOnUse">
+                  <stop stopColor="#6366F1" />
+                  <stop offset="1" stopColor="#38BDF8" />
+                </linearGradient>
+              </defs>
+              <circle
+                cx="44"
+                cy="44"
+                r={RING_RADIUS}
+                fill="none"
+                stroke="rgba(255,255,255,0.08)"
+                strokeWidth="6"
+              />
+              <motion.circle
+                cx="44"
+                cy="44"
+                r={RING_RADIUS}
+                fill="none"
+                stroke="url(#ats-score-gradient)"
+                strokeWidth="6"
+                strokeLinecap="round"
+                strokeDasharray={RING_CIRCUMFERENCE}
+                initial={false}
+                animate={{ strokeDashoffset: dashOffset }}
+                transition={{ duration: 0.75, ease: [0.22, 1, 0.36, 1] }}
+                transform="rotate(-90 44 44)"
+              />
+            </svg>
+            <div className="score-center">
+              <span className="score-number" aria-hidden="true">
+                {report.overall}
+              </span>
+              <span className="score-denom" aria-hidden="true">
+                /100
+              </span>
+            </div>
+          </div>
+          <div className="score-copy">
+            <span className="ats-eyebrow" id="ats-score-title">
+              ATS readiness
+            </span>
+            <span className={`score-band band-${report.band.toLowerCase()}`}>{report.band}</span>
+            <p className="score-note">{BAND_COPY[report.band]}</p>
+          </div>
+        </div>
+        <div className="score-foot">
+          <Sparkles size={13} aria-hidden="true" />
+          <span>Weighted from impact, verbs, contact, keywords, and clarity.</span>
+        </div>
+      </section>
+
+      <section className="ats-card readability-card" aria-label="Readability index">
+        <div className="readability-score">
+          <span className="readability-number">{report.readability}</span>
+          <span className="readability-band">{report.readabilityBand}</span>
+        </div>
+        <div className="readability-copy">
+          <h3 className="ats-card-title">ATS readability index</h3>
+          <p className="ats-card-copy">{report.readabilityNote}</p>
+        </div>
+      </section>
+
+      <section className="ats-card" aria-labelledby="ats-breakdown-title">
+        <div className="ats-card-head">
+          <h3 className="ats-card-title" id="ats-breakdown-title">
+            Score breakdown
+          </h3>
+          <span className="ats-card-meta">Live</span>
+        </div>
+        <ul className="category-list">
+          {report.categories.map((category) => (
+            <li key={category.id} className="category-row">
+              <div className="category-head">
+                <span className="category-label">{category.label}</span>
+                <span className="category-score">{category.score}</span>
+              </div>
+              <div
+                className="category-bar"
+                role="progressbar"
+                aria-label={category.label}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={category.score}
+              >
+                <motion.span
+                  className="category-fill"
+                  initial={false}
+                  animate={{ width: `${category.score}%` }}
+                  transition={{ type: "spring", stiffness: 180, damping: 28 }}
+                />
+              </div>
+              <p className="category-detail">{category.detail}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="ats-card" aria-labelledby="jd-title">
+        <div className="ats-card-head">
+          <h3 className="ats-card-title" id="jd-title">
+            Target role description
+          </h3>
+          <div className="jd-actions">
+            <button
+              type="button"
+              className="ats-text-btn"
+              onClick={() => {
+                setTargetJD(SAMPLE_JOB_DESCRIPTION);
+                onNotify("Sample target role loaded.", "info");
+              }}
+            >
+              Use sample JD
+            </button>
+            <button
+              type="button"
+              className="ats-text-btn"
+              disabled={targetJD.length === 0}
+              onClick={() => {
+                setTargetJD("");
+                onNotify("Target role cleared.", "info");
+              }}
+            >
+              Clear
+            </button>
+          </div>
+        </div>
+        <label htmlFor="target-jd" className="visually-hidden">
+          Paste the job description you want to target
+        </label>
+        <textarea
+          id="target-jd"
+          className="textarea jd-input"
+          rows={8}
+          value={targetJD}
+          maxLength={TEXT_LIMITS.jd}
+          placeholder="Paste a job description here to see matched and missing keywords. Nothing leaves this browser."
+          onChange={(event) => setTargetJD(event.target.value)}
+        />
+        <div className="jd-meta">
+          <span>{jdWords} words</span>
+          <span>Analyzed locally · never uploaded</span>
+        </div>
+      </section>
+
+      <section className="ats-card" aria-labelledby="keywords-title">
+        <div className="ats-card-head">
+          <h3 className="ats-card-title" id="keywords-title">
+            Keyword overlap
+          </h3>
+          <span className="ats-card-score">
+            {report.hasJobDescription ? `${report.keywordCoverage}%` : "—"}
+          </span>
+        </div>
+
+        {report.hasJobDescription ? (
+          <>
+            <div className="keyword-meter" aria-hidden="true">
+              <motion.span
+                className="keyword-meter-fill"
+                initial={false}
+                animate={{ width: `${report.keywordCoverage}%` }}
+                transition={{ type: "spring", stiffness: 180, damping: 28 }}
+              />
+            </div>
+            {report.matchedKeywords.length > 0 ? (
+              <div className="keyword-group">
+                <span className="keyword-group-label">
+                  Found · {report.matchedKeywords.length}
+                </span>
+                <div className="chip-row">
+                  {report.matchedKeywords.map((keyword) => (
+                    <span
+                      key={keyword}
+                      className="keyword-chip is-matched"
+                      title={`“${keyword}” appears in your resume`}
+                    >
+                      <Check size={11} aria-hidden="true" />
+                      {keyword}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <p className="empty-note">No exact keyword matches yet. Mirror the role&apos;s language where it is true.</p>
+            )}
+            {report.missingKeywords.length > 0 ? (
+              <div className="keyword-group">
+                <span className="keyword-group-label">
+                  Not found · {report.missingKeywords.length}
+                </span>
+                <div className="chip-row">
+                  {report.missingKeywords.map((keyword) => (
+                    <span
+                      key={keyword}
+                      className="keyword-chip is-missing"
+                      title={`“${keyword}” is in the target role but not found in your resume`}
+                    >
+                      <Minus size={11} aria-hidden="true" />
+                      {keyword}
+                    </span>
+                  ))}
+                </div>
+                <p className="keyword-note">
+                  Add a missing keyword only if it is genuinely part of your experience. The
+                  analyzer checks exact words and simple plurals, not meaning.
+                </p>
+              </div>
+            ) : (
+              <p className="empty-note">Every priority keyword appears in your resume. Verify each one is backed by evidence.</p>
+            )}
+          </>
+        ) : (
+          <p className="empty-note">
+            Paste a job description above or use the sample target role. Overlap is measured
+            against the words in your resume, including skills, projects, and experience.
+          </p>
+        )}
+      </section>
+
+      <section className="ats-card" aria-labelledby="issues-title">
+        <div className="ats-card-head">
+          <h3 className="ats-card-title" id="issues-title">
+            Priority fixes
+          </h3>
+          <span className="ats-card-meta">
+            {report.issues.length === 0
+              ? "All clear"
+              : `${highCount} high · ${mediumCount} medium · ${lowCount} low`}
+          </span>
+        </div>
+
+        {report.issues.length === 0 ? (
+          <div className="issues-clear">
+            <ShieldCheck size={18} aria-hidden="true" />
+            <p>No priority fixes found. Every bullet carries a metric and an action verb, and your contact block is complete.</p>
+          </div>
+        ) : (
+          <>
+            <ul className="issue-list">
+              {visibleIssues.map((issue) => (
+                <li key={issue.id} className={`issue-row issue-${issue.severity}`}>
+                  <span className="issue-severity" aria-hidden="true" />
+                  <div className="issue-content">
+                    <span className="issue-category">
+                      <span className="visually-hidden">{SEVERITY_LABEL[issue.severity]}: </span>
+                      {issue.category}
+                    </span>
+                    <p className="issue-message">{issue.message}</p>
+                  </div>
+                  {issue.target ? (
+                    <button
+                      type="button"
+                      className="issue-fix"
+                      onClick={() => onNavigate(issue.target!)}
+                      aria-label={`Fix ${issue.category} issue: ${issue.message}`}
+                    >
+                      Fix
+                    </button>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+            {report.issues.length > VISIBLE_ISSUES ? (
+              <button
+                type="button"
+                className="issues-more"
+                onClick={() => setShowAllIssues((value) => !value)}
+                aria-expanded={showAllIssues}
+              >
+                {showAllIssues
+                  ? "Show fewer fixes"
+                  : `Show ${hiddenIssueCount} more ${hiddenIssueCount === 1 ? "fix" : "fixes"}`}
+              </button>
+            ) : null}
+          </>
+        )}
+      </section>
+
+      <p className="ats-disclaimer">
+        ATS scores are a local coaching heuristic, not a guarantee of how any employer&apos;s
+        software will rank your resume.
+      </p>
+    </div>
+  );
+}
