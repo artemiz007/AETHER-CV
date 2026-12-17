@@ -7,18 +7,24 @@ import { CanvasPane } from "@/components/canvas/CanvasPane";
 import { PrintResume } from "@/components/canvas/PrintResume";
 import { EditorPane, type EditorTab } from "@/components/editor/EditorPane";
 import { EnhanceModal } from "@/components/editor/EnhanceModal";
+import { ImportPreviewModal } from "@/components/editor/ImportPreviewModal";
 import { TopBar } from "@/components/TopBar";
+import { AboutDialog } from "@/components/ui/AboutDialog";
 import { BootScreen } from "@/components/ui/BootScreen";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { IntroScreen } from "@/components/ui/IntroScreen";
 import { Toast } from "@/components/ui/Toast";
 import { analyzeResume } from "@/lib/atsAnalyzer";
 import { countWords, getAllBullets } from "@/lib/resumeDisplay";
+import type { ParsedResume } from "@/lib/resumeTextParser";
 import { cn } from "@/lib/utils";
 import { useResumeStore } from "@/store/useResumeStore";
 import type { EnhanceRequest, ResumeData, ToastMessage, ToastTone } from "@/types/resume";
 
 const SPRING = { type: "spring" as const, stiffness: 380, damping: 32, mass: 0.8 };
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// The intro greeting is shown on a visitor's first visit and can be replayed from the brand or the About dialog.
+const INTRO_STORAGE_KEY = "aether-cv-intro-v1";
 
 function computeCompletion(data: ResumeData): number {
   let earned = 0;
@@ -60,6 +66,9 @@ function Workspace() {
   const [mobilePane, setMobilePane] = useState<"editor" | "preview">("editor");
   const [enhanceRequest, setEnhanceRequest] = useState<EnhanceRequest | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
+  const [importPreview, setImportPreview] = useState<{ parsed: ParsedResume; fileName: string } | null>(null);
+  const [aboutOpen, setAboutOpen] = useState(false);
+  const [introOpen, setIntroOpen] = useState(false);
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const toastTimer = useRef<number | null>(null);
 
@@ -114,6 +123,50 @@ function Workspace() {
     window.print();
   }, []);
 
+  // First visit in this browser: greet with the intro overlay. Runs after hydration so SSR output stays stable.
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem(INTRO_STORAGE_KEY) !== "seen") setIntroOpen(true);
+    } catch {
+      setIntroOpen(true);
+    }
+  }, []);
+
+  const handleEnterStudio = useCallback(() => {
+    setIntroOpen(false);
+    try {
+      window.localStorage.setItem(INTRO_STORAGE_KEY, "seen");
+    } catch {
+      /* storage unavailable (private mode): the intro simply shows again next time */
+    }
+  }, []);
+
+  const handleOpenAbout = useCallback(() => setAboutOpen(true), []);
+  const handleOpenIntro = useCallback(() => setIntroOpen(true), []);
+
+  const handlePreviewImport = useCallback((parsed: ParsedResume, fileName: string) => {
+    setImportPreview({ parsed, fileName });
+  }, []);
+
+  const handleConfirmImport = useCallback(() => {
+    if (!importPreview) return;
+    const { parsed, fileName } = importPreview;
+    const state = useResumeStore.getState();
+    // Apply the extracted content but keep the visitor's layout settings and target job description.
+    state.importSnapshot({ data: parsed.data, design: state.design, targetJD: state.targetJD });
+    setImportPreview(null);
+    setEditorTab("content");
+    setMobilePane("editor");
+    const roles = parsed.data.experience.length;
+    const skills = parsed.data.skills.length;
+    const name = parsed.data.profile.fullName.trim() || "Untitled resume";
+    const notes = parsed.warnings.length > 0 ? " Some fields need a quick check — see the editor." : "";
+    notify(
+      `Imported “${name}” from ${fileName}: ${roles} role${roles === 1 ? "" : "s"}, ${skills} skill${skills === 1 ? "" : "s"}.${notes}`,
+      "success",
+    );
+  }, [importPreview, notify]);
+
   return (
     <>
       <div className="app-shell">
@@ -124,6 +177,9 @@ function Workspace() {
           onOpenAts={handleOpenAts}
           onPrint={handlePrint}
           onNotify={notify}
+          onPreviewImport={handlePreviewImport}
+          onOpenAbout={handleOpenAbout}
+          onOpenIntro={handleOpenIntro}
         />
 
         <div className="mobile-switch" role="tablist" aria-label="Workspace pane">
@@ -196,6 +252,13 @@ function Workspace() {
         <Toast toast={toast} onDismiss={() => setToast(null)} />
       </div>
 
+      <ImportPreviewModal
+        parsed={importPreview?.parsed ?? null}
+        fileName={importPreview?.fileName ?? ""}
+        onCancel={() => setImportPreview(null)}
+        onConfirm={handleConfirmImport}
+      />
+
       <EnhanceModal
         request={enhanceRequest}
         onClose={() => setEnhanceRequest(null)}
@@ -210,6 +273,14 @@ function Workspace() {
         cancelLabel="Keep my resume"
         onCancel={() => setConfirmClear(false)}
         onConfirm={handleConfirmClear}
+      />
+
+      <IntroScreen open={introOpen} onEnter={handleEnterStudio} onOpenAbout={handleOpenAbout} />
+
+      <AboutDialog
+        open={aboutOpen}
+        onClose={() => setAboutOpen(false)}
+        onReplayIntro={handleOpenIntro}
       />
 
       <PrintResume data={data} design={design} />

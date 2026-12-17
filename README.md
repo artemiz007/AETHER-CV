@@ -18,12 +18,29 @@ A futuristic, telemetry-driven resume studio. Edit on the left, watch the live r
 - **ATS analyzer** — a client-side engine that scores impact, action verbs, contact details, keyword overlap, and clarity. Paste a target job description to see matched and missing keywords, then jump straight to the section that needs work.
 - **Bullet rewriter** — "Enhance" suggests outcome-first, concise, and metric-led rewrites for any bullet. This is a local preset engine (no network calls); apply a suggestion and the preview and ATS score refresh instantly.
 - **JSON import / export** — export your resume, design, and target job description as a versioned backup, and import it back with strict validation. Import also accepts a bare snapshot or bare resume data, and rejected files get a specific reason: the exact field and expected type, the JSON error location, or the detected format (such as a JSON Resume document) with what to change.
+- **PDF, Word (.docx), and text import** — pick a PDF, a Word `.docx`, or a `.txt`/`.md` resume and the browser extracts its text, maps it heuristically into profile, summary, experience, education, skills, projects, and impact metrics, and opens a **review dialog** showing exactly what was read (plus notes on anything uncertain) before you replace your content. Layout settings and the target job description are kept.
+- **Intro and About overlays** — a greeting screen appears on the first visit (replay it from the brand mark or the About dialog), and an About dialog covers the project, the developer's bio and stack, and links to the developer's portfolio.
 - **Print / Save PDF** — a dedicated print stylesheet renders the crisp Editorial layout on white paper with clean page breaks, whatever theme you are using on screen.
 - **Private by default** — no account, no backend, no analytics. State is persisted to `localStorage` under `aether-cv-v1`.
 
+## Importing resumes
+
+| Format | How it is read | Notes |
+| --- | --- | --- |
+| `.json` | Validated and applied immediately | AETHER export, bare snapshot, or bare resume data. Up to 600 KB. |
+| `.pdf` | [pdf.js](https://mozilla.github.io/pdf.js/) rebuilds lines from glyph positions | Text-based PDFs up to 10 MB. Password-protected and scanned/image-only PDFs are rejected with a specific message. |
+| `.docx` | [Mammoth](https://github.com/mwilliamson/mammoth.js) converts to HTML, then to plain lines | Up to 10 MB. Legacy `.doc` files are not supported — save as `.docx` first. |
+| `.txt` / `.md` | Read directly as UTF-8 text | Up to 1.5 MB. |
+
+Extraction and parsing run entirely in the browser — no file is uploaded. The text-to-resume mapping is heuristic: it recognises common section headings (Summary, Experience, Education, Skills, Projects, Highlights/Achievements, and common synonyms), contact details, date ranges (`Mar 2021 – Present`, `2019 - 2022`, `06/2018 – 05/2020`), bullet markers, and skill categories. It never invents content, and anything uncertain is listed in the review dialog before you apply. Cover letters and non-resume documents are rejected with an explanation, and nothing changes until you confirm.
+
+Known limits: multi-column layouts are read in text-extraction order, which can interleave columns; tables and text boxes may lose their visual grouping; legacy `.doc`, scanned PDFs (no OCR), and image-only Word files cannot be read.
+
 ## Tech stack
 
-Next.js 15 (App Router, static export) · React 19 · TypeScript · Tailwind CSS with hand-written design tokens · Framer Motion · Zustand (with `persist`) · lucide-react.
+Next.js 15 (App Router, static export) · React 19 · TypeScript · Tailwind CSS with hand-written design tokens · Framer Motion · Zustand (with `persist`) · lucide-react · pdf.js (`pdfjs-dist`) · Mammoth.
+
+Greeting and About overlays are ordinary React components (`src/components/ui/IntroScreen.tsx`, `AboutDialog.tsx`); the first-visit flag is stored in `localStorage` under `aether-cv-intro-v1`.
 
 ## Getting started
 

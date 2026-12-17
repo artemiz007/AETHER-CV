@@ -245,12 +245,14 @@ function htmlToLines(html: string): string {
       const ordered = parent?.tagName.toUpperCase() === "OL";
       let marker = "• ";
       if (ordered && parent) {
-        const index = Array.from(parent.children).indexOf(element) + 1;
+        const index = Array.from(parent.children)
+          .filter((child) => child.tagName.toUpperCase() === "LI")
+          .indexOf(element) + 1;
         marker = `${index}. `;
       }
-      current = marker;
-      for (const child of Array.from(element.childNodes)) walk(child);
-      flush();
+      // Word wraps list text in <p> or <div> inside <li>; take the whole item as one line so the marker survives.
+      const text = (element.textContent ?? "").replace(/\s+/g, " ").trim();
+      if (text) lines.push(`${marker}${text}`);
       return;
     }
     if (tag === "SCRIPT" || tag === "STYLE") return;
@@ -267,10 +269,20 @@ function htmlToLines(html: string): string {
   return lines.join("\n");
 }
 
+type MammothModule = typeof import("mammoth/mammoth.browser.min.js");
+
 export async function extractDocxText(buffer: ArrayBuffer): Promise<string> {
-  let mammoth: typeof import("mammoth/mammoth.browser.min.js");
+  let mammoth: MammothModule;
   try {
-    mammoth = await import("mammoth/mammoth.browser.min.js");
+    const loaded = (await import("mammoth/mammoth.browser.min.js")) as MammothModule & {
+      default?: MammothModule;
+    };
+    // The browser build is a UMD bundle: depending on the bundler its exports sit on the namespace or on `default`.
+    const candidate = typeof loaded.convertToHtml === "function" ? loaded : loaded.default;
+    if (!candidate || typeof candidate.convertToHtml !== "function") {
+      throw new Error("Word reader exports unavailable");
+    }
+    mammoth = candidate;
   } catch {
     throw new FileExtractionError(
       "The Word reader could not be loaded. Check your connection and reload the page, then try again.",

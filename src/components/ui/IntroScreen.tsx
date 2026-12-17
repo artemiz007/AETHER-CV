@@ -1,0 +1,117 @@
+"use client";
+
+import { useEffect } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { ArrowRight, Info, Layers, ScanSearch, ShieldCheck, Upload } from "lucide-react";
+import { BrandMark } from "./BrandMark";
+import { APP_NAME, APP_VERSION } from "@/lib/design";
+
+const HIGHLIGHTS = [
+  { icon: Layers, title: "Three live layouts", copy: "Editorial, timeline, and matrix views of the same resume." },
+  { icon: ScanSearch, title: "ATS analyzer", copy: "Keyword and readability scoring against a target role." },
+  { icon: Upload, title: "Bring your resume", copy: "Import JSON, PDF, Word .docx, or plain text." },
+  { icon: ShieldCheck, title: "Private by default", copy: "No account, no upload — saved in this browser." },
+];
+
+export function IntroScreen({
+  open,
+  onEnter,
+  onOpenAbout,
+}: {
+  open: boolean;
+  onEnter: () => void;
+  onOpenAbout: () => void;
+}) {
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onEnter();
+    };
+    document.addEventListener("keydown", onKey);
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [open, onEnter]);
+
+  return (
+    <AnimatePresence>
+      {open ? (
+        <motion.div
+          className="intro-screen"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="intro-title"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0, transition: { duration: 0.22 } }}
+          transition={{ duration: 0.3 }}
+        >
+          <div className="intro-grid" aria-hidden="true" />
+          <div className="intro-glow" aria-hidden="true" />
+
+          <motion.div
+            className="intro-card"
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 10, transition: { duration: 0.18 } }}
+            transition={{ type: "spring", stiffness: 320, damping: 30, mass: 0.9 }}
+          >
+            <div className="intro-brand">
+              <BrandMark size={52} />
+              <div className="intro-brand-copy">
+                <span className="intro-eyebrow">
+                  {APP_NAME} · v{APP_VERSION}
+                </span>
+                <h1 id="intro-title" className="intro-title">
+                  Your career, rendered in <span className="intro-accent">real time.</span>
+                </h1>
+              </div>
+            </div>
+
+            <p className="intro-lede">
+              A telemetry-driven resume studio. Edit on the left, watch the resume redraw on the right, score it
+              against your target role, and export an ATS-friendly PDF — all in your browser, with nothing sent to a
+              server.
+            </p>
+
+            <ul className="intro-highlights">
+              {HIGHLIGHTS.map(({ icon: Icon, title, copy }, index) => (
+                <motion.li
+                  key={title}
+                  className="intro-highlight"
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.12 + index * 0.06, duration: 0.3 }}
+                >
+                  <span className="intro-highlight-icon" aria-hidden="true">
+                    <Icon size={16} />
+                  </span>
+                  <span className="intro-highlight-copy">
+                    <strong>{title}</strong>
+                    <span>{copy}</span>
+                  </span>
+                </motion.li>
+              ))}
+            </ul>
+
+            <div className="intro-actions">
+              <button type="button" className="btn btn-primary intro-enter" onClick={onEnter} data-autofocus autoFocus>
+                Enter the studio
+                <ArrowRight size={16} aria-hidden="true" />
+              </button>
+              <button type="button" className="btn btn-ghost" onClick={onOpenAbout}>
+                <Info size={15} aria-hidden="true" />
+                About this project
+              </button>
+            </div>
+
+            <p className="intro-foot">No account · No uploads · Saved in this browser</p>
+          </motion.div>
+        </motion.div>
+      ) : null}
+    </AnimatePresence>
+  );
+}
