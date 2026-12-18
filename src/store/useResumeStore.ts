@@ -6,7 +6,14 @@ import {
   PHOTO_DATA_URL_MAX,
   TEXT_LIMITS,
 } from "@/lib/design";
-import { DEFAULT_APP_THEME, parseAppTheme, type AppThemeMode } from "@/lib/appTheme";
+import {
+  DEFAULT_APP_ACCENT,
+  DEFAULT_APP_THEME,
+  parseAppAccent,
+  parseAppTheme,
+  type AppAccentId,
+  type AppThemeMode,
+} from "@/lib/appTheme";
 import { SAMPLE_JOB_DESCRIPTION, createEmptyData, createSampleSnapshot } from "@/lib/sampleResume";
 import { parseSnapshot } from "@/lib/validation";
 import { clamp, makeId } from "@/lib/utils";
@@ -64,9 +71,12 @@ export interface ResumeState extends ResumeSnapshot {
   resetDesign: () => void;
   setTargetJD: (text: string) => void;
 
-  /** App appearance: night (indigo glass) | dark (slate charcoal) | black (OLED). A local preference, not part of the resume snapshot. */
+  /** App appearance: light (daylight paper glass, default) | black (OLED). A local preference, not part of the resume snapshot. */
   themeMode: AppThemeMode;
   setThemeMode: (mode: AppThemeMode) => void;
+  /** App accent for the chrome: sky (default) | violet | emerald | amber | rose. Local preference, not part of the resume snapshot. */
+  appAccent: AppAccentId;
+  setAppAccent: (accent: AppAccentId) => void;
 
   loadSample: () => void;
   clearAll: () => void;
@@ -99,6 +109,7 @@ export const useResumeStore = create<ResumeState>()(
       design: bootSnapshot.design,
       targetJD: bootSnapshot.targetJD,
       themeMode: DEFAULT_APP_THEME,
+      appAccent: DEFAULT_APP_ACCENT,
 
       setProfileField: (field, value) =>
         set((state) => {
@@ -399,6 +410,8 @@ export const useResumeStore = create<ResumeState>()(
 
       setThemeMode: (mode) => set({ themeMode: parseAppTheme(mode) }),
 
+      setAppAccent: (accent) => set({ appAccent: parseAppAccent(accent) }),
+
       loadSample: () =>
         set((state) => ({
           data: { ...createSampleSnapshot().data },
@@ -429,20 +442,27 @@ export const useResumeStore = create<ResumeState>()(
         design: state.design,
         targetJD: state.targetJD,
         themeMode: state.themeMode,
+        appAccent: state.appAccent,
       }),
       merge: (persisted, current) => {
         try {
           if (!persisted || typeof persisted !== "object" || !("data" in persisted)) {
             return current;
           }
-          const raw = persisted as Partial<ResumeSnapshot> & { themeMode?: unknown };
+          const raw = persisted as Partial<ResumeSnapshot> & { themeMode?: unknown; appAccent?: unknown };
           const parsed = parseSnapshot({
             data: raw.data,
             design: raw.design,
             targetJD: raw.targetJD,
           });
-          // App theme is a workspace preference: unknown or missing values fall back to "night".
-          return { ...current, ...parsed, themeMode: parseAppTheme(raw.themeMode) };
+          // App theme and accent are workspace preferences: unknown or missing values fall back
+          // to the defaults (Light, Sky); a retired "night"/"dark" theme lands on Light.
+          return {
+            ...current,
+            ...parsed,
+            themeMode: parseAppTheme(raw.themeMode),
+            appAccent: parseAppAccent(raw.appAccent),
+          };
         } catch {
           // Corrupt or older local data: fall back to the in-memory sample.
           return current;

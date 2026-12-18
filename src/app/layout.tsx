@@ -8,12 +8,13 @@ import "./resume.css";
 const basePath = (process.env.NEXT_PUBLIC_BASE_PATH || "").replace(/\/$/, "");
 
 /**
- * Runs before first paint so a visitor who picked Light or Black never sees a
- * frame of the default Night theme. Reads only the theme word from the
- * persisted Zustand store (localStorage key "aether-cv-v1") and ignores
- * anything unexpected — the store re-validates the value again on hydration.
+ * Runs before first paint so a visitor who picked Black or a non-default
+ * accent never sees a frame of the Light/Sky defaults. Reads only the theme and
+ * accent words from the persisted Zustand store (localStorage key
+ * "aether-cv-v1") and ignores anything unexpected — the store re-validates the
+ * values again on hydration.
  */
-const themeBootScript = `(function(){try{var raw=localStorage.getItem(${JSON.stringify(STORE_STORAGE_KEY)});if(!raw)return;var t=JSON.parse(raw).state.themeMode;if(t==="light"||t==="black"){document.documentElement.dataset.theme=t;}}catch(e){}})();`;
+const themeBootScript = `(function(){try{var raw=localStorage.getItem(${JSON.stringify(STORE_STORAGE_KEY)});if(!raw)return;var s=JSON.parse(raw).state||{};if(s.themeMode==="black"){document.documentElement.dataset.theme="black";}if(/^(violet|emerald|amber|rose)$/.test(s.appAccent)){document.documentElement.dataset.accent=s.appAccent;}}catch(e){}})();`;
 
 const display = Space_Grotesk({
   subsets: ["latin"],
@@ -71,8 +72,8 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  // Starting (Night) theme colour; ResumeStudio updates this meta tag whenever the theme mode changes.
-  themeColor: "#0b1020",
+  // Starting (Light) theme colour; ResumeStudio updates this meta tag whenever the theme mode changes.
+  themeColor: "#eef2f9",
 };
 
 export default function RootLayout({
@@ -83,7 +84,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      data-theme="night"
+      data-theme="light"
       className={`${display.variable} ${sans.variable} ${mono.variable} ${manrope.variable} ${lora.variable}`}
       suppressHydrationWarning
     >

@@ -1,22 +1,21 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { Circle, MoonStar, Sun, type LucideIcon } from "lucide-react";
+import { Circle, Sun, type LucideIcon } from "lucide-react";
 import { APP_THEME_META, APP_THEMES, type AppThemeMode } from "@/lib/appTheme";
 import { DETENTS, SPRINGS } from "@/lib/motion/motion-tokens";
 import { cn } from "@/lib/utils";
 
 const THEME_ICONS: Record<AppThemeMode, LucideIcon> = {
-  night: MoonStar,
   light: Sun,
   black: Circle,
 };
 
 /**
  * ThemeSwitch — a compact glass capsule that picks the app appearance:
- * Night (indigo-slate), Light (daylight paper glass) or Black (true OLED).
+ * Light (daylight paper glass) or Black (true OLED).
  *
- * The three keys are plain siblings inside one capsule, so the active key's
+ * The keys are plain siblings inside one capsule, so the active key's
  * `layoutId` pill glides between them (same pattern as the segmented control
  * in the design deck). The modes only change `data-theme` on <html> (see
  * ResumeStudio + the token block in globals.css); resume paper themes and the
@@ -34,7 +33,7 @@ export function ThemeSwitch({
       <span className="theme-switch-label" aria-hidden="true">
         Theme
       </span>
-      <div className="theme-switch" role="group" aria-label="App theme: Night, Light, or Black">
+      <div className="theme-switch" role="group" aria-label="App theme: Light or Black">
         {APP_THEMES.map((id) => {
           const meta = APP_THEME_META[id];
           const Icon = THEME_ICONS[id];

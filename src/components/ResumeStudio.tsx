@@ -19,7 +19,13 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { IntroScreen } from "@/components/ui/IntroScreen";
 import { Toast } from "@/components/ui/Toast";
 import { analyzeResume } from "@/lib/atsAnalyzer";
-import { APP_THEME_META, appThemeColor, type AppThemeMode } from "@/lib/appTheme";
+import {
+  APP_ACCENT_META,
+  APP_THEME_META,
+  appThemeColor,
+  type AppAccentId,
+  type AppThemeMode,
+} from "@/lib/appTheme";
 import { BOOT_HOLD_MS, BOOT_HYDRATE_FAILSAFE_MS } from "@/lib/boot-timing";
 import { readEditorSide, writeEditorSide, type EditorSide } from "@/lib/layoutPrefs";
 import { countWords, getAllBullets } from "@/lib/resumeDisplay";
@@ -75,6 +81,8 @@ function Workspace() {
   const [editorTab, setEditorTab] = useState<EditorTab>("content");
   const themeMode = useResumeStore((state) => state.themeMode);
   const setThemeMode = useResumeStore((state) => state.setThemeMode);
+  const appAccent = useResumeStore((state) => state.appAccent);
+  const setAppAccent = useResumeStore((state) => state.setAppAccent);
   const [editorSide, setEditorSide] = useState<EditorSide>("left");
   const [mobilePane, setMobilePane] = useState<"editor" | "preview">("editor");
   const [sectionFocus, setSectionFocus] = useState<SectionId | null>(null);
@@ -184,6 +192,15 @@ function Workspace() {
     [setThemeMode, notify],
   );
 
+  const handleAppAccentChange = useCallback(
+    (accent: AppAccentId) => {
+      setAppAccent(accent);
+      const meta = APP_ACCENT_META[accent];
+      notify(`${meta.label} accent on — ${meta.hint.charAt(0).toLowerCase()}${meta.hint.slice(1)}.`, "info");
+    },
+    [setAppAccent, notify],
+  );
+
   const handleOpenAts = useCallback(() => {
     setEditorTab("ats");
     setMobilePane("editor");
@@ -280,6 +297,8 @@ function Workspace() {
           onEditorSideChange={handleEditorSideChange}
           themeMode={themeMode}
           onThemeModeChange={handleThemeModeChange}
+          appAccent={appAccent}
+          onAppAccentChange={handleAppAccentChange}
         />
 
         <div className="mobile-switch" role="tablist" aria-label="Workspace pane">
@@ -406,15 +425,21 @@ export default function ResumeStudio() {
   const [hydrated, setHydrated] = useState(false);
   const [settled, setSettled] = useState(false);
   const themeMode = useResumeStore((state) => state.themeMode);
+  const appAccent = useResumeStore((state) => state.appAccent);
 
-  // Apply the app theme (night | light | black) to <html> and keep the browser's theme-color in sync.
-  // The inline script in layout.tsx sets the attribute before first paint; this effect is the source of
-  // truth after every change (including the value restored from localStorage on rehydrate).
+  // Apply the app theme (light | black) and accent (sky | violet | emerald | amber | rose) to <html>
+  // and keep the browser's theme-color in sync. The inline script in layout.tsx sets both attributes
+  // before first paint; this effect is the source of truth after every change (including the values
+  // restored from localStorage on rehydrate).
   useEffect(() => {
     document.documentElement.dataset.theme = themeMode;
     const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
     if (meta) meta.content = appThemeColor(themeMode);
   }, [themeMode]);
+
+  useEffect(() => {
+    document.documentElement.dataset.accent = appAccent;
+  }, [appAccent]);
 
   useEffect(() => {
     let active = true;

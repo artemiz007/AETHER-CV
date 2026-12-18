@@ -3,39 +3,49 @@
 @tailwind utilities;
 
 :root {
-  --bg: #07090e;
-  --panel: #0e131f;
-  --panel-2: #111827;
-  --panel-3: #151c2c;
-  --hairline: rgba(255, 255, 255, 0.08);
-  --hairline-strong: rgba(255, 255, 255, 0.14);
-  --ink: #f3f6fa;
-  --muted: #8b95a5;
-  --muted-2: #667085;
-  --accent: #38bdf8;
-  --accent-2: #6366f1;
-  --accent-ink: #06121c;
-  --accent-soft: rgba(56, 189, 248, 0.12);
-  --accent-ring: rgba(56, 189, 248, 0.42);
-  --ok: #34d399;
-  --warn: #fbbf24;
-  --bad: #f87171;
-  /* Secondary text + status inks. The Light app theme swaps these for deeper shades. */
-  --ink-2: #d5dce6;
-  --ok-ink: #6ee7b7;
-  --warn-ink: #fcd34d;
-  --bad-ink: #fca5a5;
-  --bad-ink-strong: #fecaca;
-  --info-ink: #7dd3fc;
+  /* ---- Light is the default app theme; full token set in the APP THEMES block below ---- */
+  --bg: #e9eef6;
+  --bg-deep: #dde5f0;
+  --panel: #ffffff;
+  --panel-2: #f5f8fc;
+  --panel-3: #e9eff8;
+  --hairline: rgba(15, 23, 42, 0.1);
+  --hairline-strong: rgba(15, 23, 42, 0.18);
+  --ink: #101a2c;
+  --muted: #4a5870;
+  --muted-2: #64728a;
+  /* App accent (default Sky). `data-accent` on <html> swaps the accent tokens + bright tint. */
+  --accent: #0369a1;
+  --accent-2: #4f46e5;
+  --accent-rgb: 3, 105, 161;
+  --accent-2-rgb: 79, 70, 229;
+  --accent-bright: #38bdf8;
+  /* Ink + fill for text sitting on the accent gradient (primary buttons, avatar tile).
+     Light accents are deep, so the ink is white and the gradient skips the bright tint;
+     the black theme below flips both (dark ink on the lighter OLED accents). */
+  --accent-ink: #ffffff;
+  --accent-grad: linear-gradient(135deg, var(--accent) 0%, var(--accent) 45%, var(--accent-2) 100%);
+  --accent-soft: rgba(var(--accent-rgb), 0.1);
+  --accent-ring: rgba(var(--accent-rgb), 0.5);
+  --ok: #059669;
+  --warn: #b45309;
+  --bad: #dc2626;
+  /* Secondary text + status inks: deeper shades so they stay readable on white glass. */
+  --ink-2: #24344e;
+  --ok-ink: #047857;
+  --warn-ink: #a16207;
+  --bad-ink: #b91c1c;
+  --bad-ink-strong: #991b1b;
+  --info-ink: #0369a1;
   --radius-sm: 8px;
   --radius: 12px;
   --radius-lg: 18px;
-  --shadow-pop: 0 24px 70px rgba(0, 0, 0, 0.55);
+  --shadow-pop: 0 24px 70px rgba(15, 23, 42, 0.2);
   --font-display: var(--font-space, "Space Grotesk"), ui-sans-serif, system-ui, sans-serif;
   --font-body: var(--font-inter, "Inter"), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-mono, "JetBrains Mono"), ui-monospace, monospace;
   --topbar-h: 64px;
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 * {
@@ -52,7 +62,7 @@ body {
 body {
   background:
     radial-gradient(1100px 520px at 12% -8%, rgba(99, 102, 241, 0.13), transparent 60%),
-    radial-gradient(900px 480px at 92% 0%, rgba(56, 189, 248, 0.1), transparent 58%),
+    radial-gradient(900px 480px at 92% 0%, rgba(var(--accent-rgb), 0.1), transparent 58%),
     var(--bg);
   color: var(--ink);
   font-family: var(--font-body);
@@ -91,7 +101,7 @@ button:disabled {
 }
 
 ::selection {
-  background: rgba(56, 189, 248, 0.3);
+  background: rgba(var(--accent-rgb), 0.3);
 }
 
 .visually-hidden {
@@ -356,21 +366,21 @@ button:disabled {
 .btn-subtle {
   background: var(--accent-soft);
   color: var(--accent);
-  border-color: rgba(56, 189, 248, 0.22);
+  border-color: rgba(var(--accent-rgb), 0.22);
 }
 
 .btn-subtle:hover:not(:disabled) {
-  background: rgba(56, 189, 248, 0.2);
+  background: rgba(var(--accent-rgb), 0.2);
 }
 
 .btn-primary {
-  background: linear-gradient(135deg, #4cc9f5 0%, #38bdf8 45%, #6366f1 100%);
-  color: #050b14;
-  box-shadow: 0 6px 20px -8px rgba(56, 189, 248, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  background: var(--accent-grad);
+  color: var(--accent-ink);
+  box-shadow: 0 6px 20px -8px rgba(var(--accent-rgb), 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.3);
 }
 
 .btn-primary:hover:not(:disabled) {
-  box-shadow: 0 10px 26px -8px rgba(56, 189, 248, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  box-shadow: 0 10px 26px -8px rgba(var(--accent-rgb), 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.35);
   filter: brightness(1.05);
 }
 
@@ -548,7 +558,7 @@ button:disabled {
   position: absolute;
   inset: 0 0 -1px 0;
   border-radius: 10px 10px 0 0;
-  background: rgba(56, 189, 248, 0.09);
+  background: rgba(var(--accent-rgb), 0.09);
   border: 1px solid var(--hairline);
   border-bottom-color: transparent;
   box-shadow: inset 0 2px 0 var(--accent);
@@ -786,7 +796,7 @@ button:disabled {
   outline: none;
   border-color: var(--accent-ring);
   background: rgba(7, 9, 14, 0.9);
-  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.14);
+  box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.14);
 }
 
 .bullet-input {
@@ -819,7 +829,7 @@ button:disabled {
 }
 
 .switch.is-on {
-  background: linear-gradient(135deg, #38bdf8, #6366f1);
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
   border-color: transparent;
 }
 
@@ -913,7 +923,7 @@ button:disabled {
 
 .accordion-card.is-open .accordion-index {
   background: var(--accent-soft);
-  border-color: rgba(56, 189, 248, 0.3);
+  border-color: rgba(var(--accent-rgb), 0.3);
 }
 
 .accordion-title-wrap {
@@ -1189,7 +1199,7 @@ button:disabled {
   height: 15px;
   flex: none;
   margin: 0;
-  accent-color: #38bdf8;
+  accent-color: var(--accent);
   cursor: pointer;
 }
 
@@ -1319,8 +1329,8 @@ button:disabled {
   inset: -1px;
   border-radius: 12px;
   border: 1px solid var(--accent-ring);
-  background: linear-gradient(180deg, rgba(56, 189, 248, 0.12), rgba(99, 102, 241, 0.07));
-  box-shadow: 0 8px 24px -14px rgba(56, 189, 248, 0.7);
+  background: linear-gradient(180deg, rgba(var(--accent-rgb), 0.12), rgba(var(--accent-2-rgb), 0.07));
+  box-shadow: 0 8px 24px -14px rgba(var(--accent-rgb), 0.7);
   z-index: -1;
 }
 
@@ -1591,8 +1601,8 @@ button:disabled {
   position: absolute;
   inset: 0;
   border-radius: 7px;
-  background: linear-gradient(180deg, rgba(56, 189, 248, 0.22), rgba(99, 102, 241, 0.16));
-  border: 1px solid rgba(56, 189, 248, 0.34);
+  background: linear-gradient(180deg, rgba(var(--accent-rgb), 0.22), rgba(var(--accent-2-rgb), 0.16));
+  border: 1px solid rgba(var(--accent-rgb), 0.34);
   z-index: -1;
 }
 
@@ -1694,7 +1704,7 @@ button:disabled {
   gap: 12px 16px;
   padding: 16px;
   background:
-    radial-gradient(240px 140px at 0% 0%, rgba(56, 189, 248, 0.14), transparent 70%),
+    radial-gradient(240px 140px at 0% 0%, rgba(var(--accent-rgb), 0.14), transparent 70%),
     rgba(14, 19, 31, 0.86);
 }
 
@@ -1778,7 +1788,7 @@ button:disabled {
 }
 
 .score-band.band-strong { color: var(--ok-ink); background: rgba(52, 211, 153, 0.12); border-color: rgba(52, 211, 153, 0.3); }
-.score-band.band-solid { color: var(--info-ink); background: rgba(56, 189, 248, 0.12); border-color: rgba(56, 189, 248, 0.3); }
+.score-band.band-solid { color: var(--info-ink); background: rgba(var(--accent-rgb), 0.12); border-color: rgba(var(--accent-rgb), 0.3); }
 .score-band.band-developing { color: var(--warn-ink); background: rgba(251, 191, 36, 0.1); border-color: rgba(251, 191, 36, 0.3); }
 .score-band.band-at-risk { color: var(--bad-ink); background: rgba(248, 113, 113, 0.12); border-color: rgba(248, 113, 113, 0.3); }
 
@@ -1930,7 +1940,7 @@ button:disabled {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, #38bdf8, #6366f1);
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
   transition: width 0.5s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -2133,8 +2143,8 @@ button:disabled {
   position: absolute;
   inset: 0;
   border-radius: 8px;
-  background: linear-gradient(180deg, rgba(56, 189, 248, 0.24), rgba(99, 102, 241, 0.16));
-  border: 1px solid rgba(56, 189, 248, 0.36);
+  background: linear-gradient(180deg, rgba(var(--accent-rgb), 0.24), rgba(var(--accent-2-rgb), 0.16));
+  border: 1px solid rgba(var(--accent-rgb), 0.36);
   z-index: -1;
 }
 
@@ -2211,7 +2221,7 @@ button:disabled {
 
 .zoom-fit-btn.is-fit {
   color: var(--accent);
-  border-color: rgba(56, 189, 248, 0.3);
+  border-color: rgba(var(--accent-rgb), 0.3);
   background: var(--accent-soft);
 }
 
@@ -2268,7 +2278,7 @@ button:disabled {
   border-radius: 18px;
   border: 1px solid var(--hairline-strong);
   background:
-    radial-gradient(420px 200px at 0% 0%, rgba(56, 189, 248, 0.1), transparent 70%),
+    radial-gradient(420px 200px at 0% 0%, rgba(var(--accent-rgb), 0.1), transparent 70%),
     var(--panel);
   box-shadow: var(--shadow-pop);
   overflow: hidden;
@@ -2397,8 +2407,8 @@ button:disabled {
   gap: 8px;
   padding: 16px;
   border-radius: 12px;
-  border: 1px solid rgba(56, 189, 248, 0.22);
-  background: rgba(56, 189, 248, 0.05);
+  border: 1px solid rgba(var(--accent-rgb), 0.22);
+  background: rgba(var(--accent-rgb), 0.05);
   overflow: hidden;
   position: relative;
 }
@@ -2416,7 +2426,7 @@ button:disabled {
   right: 0;
   top: 0;
   height: 42px;
-  background: linear-gradient(180deg, transparent, rgba(56, 189, 248, 0.16), transparent);
+  background: linear-gradient(180deg, transparent, rgba(var(--accent-rgb), 0.16), transparent);
   animation: scan 1.3s linear infinite;
   pointer-events: none;
 }
@@ -2472,8 +2482,8 @@ button:disabled {
 
 .suggestion.is-active {
   border-color: var(--accent-ring);
-  background: rgba(56, 189, 248, 0.07);
-  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.08);
+  background: rgba(var(--accent-rgb), 0.07);
+  box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.08);
 }
 
 .suggestion-radio {
@@ -2655,7 +2665,7 @@ button:disabled {
 
 .boot-atmos-aura {
   background:
-    radial-gradient(520px 360px at 50% 44%, rgba(56, 189, 248, 0.14), transparent 70%),
+    radial-gradient(520px 360px at 50% 44%, rgba(var(--accent-rgb), 0.14), transparent 70%),
     radial-gradient(640px 460px at 72% 82%, rgba(99, 102, 241, 0.13), transparent 72%);
 }
 
@@ -2738,7 +2748,7 @@ button:disabled {
   height: 15px;
   flex: none;
   border-radius: 99px;
-  border: 1px solid rgba(56, 189, 248, 0.35);
+  border: 1px solid rgba(var(--accent-rgb), 0.35);
   background: var(--accent-soft);
   color: var(--accent);
 }
@@ -2843,7 +2853,7 @@ button:disabled {
   height: 38px;
   border-radius: 11px;
   background: var(--accent-soft);
-  border: 1px solid rgba(56, 189, 248, 0.28);
+  border: 1px solid rgba(var(--accent-rgb), 0.28);
   color: var(--accent);
 }
 
@@ -3022,7 +3032,7 @@ button:disabled {
   padding: 2px 8px;
   border-radius: 99px;
   border: 1px solid var(--hairline);
-  background: rgba(56, 189, 248, 0.07);
+  background: rgba(var(--accent-rgb), 0.07);
   font-size: 11px;
   color: var(--ink-2);
 }
@@ -3087,7 +3097,7 @@ button:disabled {
   overflow-y: auto;
   background:
     radial-gradient(900px 520px at 50% -10%, rgba(99, 102, 241, 0.28), transparent 62%),
-    radial-gradient(760px 480px at 88% 105%, rgba(56, 189, 248, 0.16), transparent 60%),
+    radial-gradient(760px 480px at 88% 105%, rgba(var(--accent-rgb), 0.16), transparent 60%),
     var(--bg-deep);
 }
 
@@ -3111,7 +3121,7 @@ button:disabled {
   height: 520px;
   border-radius: 50%;
   pointer-events: none;
-  background: radial-gradient(circle, rgba(56, 189, 248, 0.2), transparent 65%);
+  background: radial-gradient(circle, rgba(var(--accent-rgb), 0.2), transparent 65%);
 }
 
 .intro-card {
@@ -3158,7 +3168,7 @@ button:disabled {
 }
 
 .intro-accent {
-  background: linear-gradient(92deg, #38bdf8, #818cf8 55%, #38bdf8);
+  background: linear-gradient(92deg, var(--accent), var(--accent-2) 55%, var(--accent));
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -3196,7 +3206,7 @@ button:disabled {
   height: 28px;
   border-radius: 8px;
   background: var(--accent-soft);
-  border: 1px solid rgba(56, 189, 248, 0.25);
+  border: 1px solid rgba(var(--accent-rgb), 0.25);
   color: var(--accent);
 }
 
@@ -3261,7 +3271,7 @@ button:disabled {
   padding: 12px 14px;
   border-radius: 14px;
   border: 1px solid var(--hairline);
-  background: linear-gradient(120deg, rgba(56, 189, 248, 0.1), rgba(99, 102, 241, 0.1));
+  background: linear-gradient(120deg, rgba(var(--accent-rgb), 0.1), rgba(var(--accent-2-rgb), 0.1));
 }
 
 .about-avatar {
@@ -3272,8 +3282,8 @@ button:disabled {
   width: 46px;
   height: 46px;
   border-radius: 13px;
-  background: linear-gradient(140deg, #6366f1, #38bdf8);
-  color: #06121c;
+  background: var(--accent-grad);
+  color: var(--accent-ink);
   font-family: var(--font-display);
   font-size: 21px;
   font-weight: 700;
@@ -3396,8 +3406,8 @@ button:disabled {
 }
 
 .about-link:hover {
-  border-color: rgba(56, 189, 248, 0.4);
-  background: rgba(56, 189, 248, 0.07);
+  border-color: rgba(var(--accent-rgb), 0.4);
+  background: rgba(var(--accent-rgb), 0.07);
 }
 
 .about-link:focus-visible {
@@ -3414,7 +3424,7 @@ button:disabled {
   height: 28px;
   border-radius: 8px;
   background: var(--accent-soft);
-  border: 1px solid rgba(56, 189, 248, 0.24);
+  border: 1px solid rgba(var(--accent-rgb), 0.24);
   color: var(--accent);
 }
 
@@ -3496,7 +3506,7 @@ button:disabled {
 
 .spatial-layer-aura {
   background:
-    radial-gradient(620px 420px at 80% 6%, rgba(56, 189, 248, 0.11), transparent 70%),
+    radial-gradient(620px 420px at 80% 6%, rgba(var(--accent-rgb), 0.11), transparent 70%),
     radial-gradient(560px 460px at 14% 96%, rgba(99, 102, 241, 0.14), transparent 72%);
 }
 
@@ -3511,7 +3521,7 @@ button:disabled {
 
 .spatial-layer-beams {
   background:
-    linear-gradient(112deg, transparent 36%, rgba(56, 189, 248, 0.07) 44%, transparent 52%),
+    linear-gradient(112deg, transparent 36%, rgba(var(--accent-rgb), 0.07) 44%, transparent 52%),
     linear-gradient(112deg, transparent 60%, rgba(129, 140, 248, 0.06) 66%, transparent 73%);
 }
 
@@ -3590,14 +3600,14 @@ button:disabled {
 }
 
 .accordion-card.is-active {
-  border-color: rgba(56, 189, 248, 0.36);
+  border-color: rgba(var(--accent-rgb), 0.36);
   box-shadow:
-    0 0 0 1px rgba(56, 189, 248, 0.1),
-    0 20px 44px -32px rgba(56, 189, 248, 0.6);
+    0 0 0 1px rgba(var(--accent-rgb), 0.1),
+    0 20px 44px -32px rgba(var(--accent-rgb), 0.6);
 }
 
 .accordion-card.is-active .accordion-index {
-  border-color: rgba(56, 189, 248, 0.36);
+  border-color: rgba(var(--accent-rgb), 0.36);
   color: var(--accent);
 }
 
@@ -3659,8 +3669,8 @@ button:disabled {
     position: absolute;
     inset: 0;
     border-radius: 9px;
-    background: linear-gradient(180deg, rgba(56, 189, 248, 0.24), rgba(99, 102, 241, 0.16));
-    border: 1px solid rgba(56, 189, 248, 0.36);
+    background: linear-gradient(180deg, rgba(var(--accent-rgb), 0.24), rgba(var(--accent-2-rgb), 0.16));
+    border: 1px solid rgba(var(--accent-rgb), 0.36);
     z-index: -1;
   }
   .mobile-switch-score {
@@ -3917,7 +3927,7 @@ button:disabled {
   min-width: 0;
   height: 22px;
   margin: 0;
-  accent-color: #38bdf8;
+  accent-color: var(--accent);
   cursor: pointer;
 }
 
@@ -4194,10 +4204,10 @@ button:disabled {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, #38bdf8, #6366f1);
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
   transition: width 0.32s cubic-bezier(0.22, 1, 0.36, 1);
 }
-.perfect-meter.is-complete span { background: linear-gradient(90deg, #34d399, #38bdf8); }
+.perfect-meter.is-complete span { background: linear-gradient(90deg, #34d399, var(--accent)); }
 
 .perfect-list {
   list-style: none;
@@ -4246,8 +4256,8 @@ button:disabled {
   gap: 10px;
   padding: 14px 16px;
   border-radius: 14px;
-  border: 1px solid rgba(56, 189, 248, 0.22);
-  background: linear-gradient(180deg, rgba(56, 189, 248, 0.07), rgba(99, 102, 241, 0.04));
+  border: 1px solid rgba(var(--accent-rgb), 0.22);
+  background: linear-gradient(180deg, rgba(var(--accent-rgb), 0.07), rgba(var(--accent-2-rgb), 0.04));
 }
 
 .donate-head { display: flex; align-items: flex-start; gap: 10px; }
@@ -4322,8 +4332,8 @@ button:disabled {
   width: 7px;
   height: 7px;
   border-radius: 99px;
-  background: #38bdf8;
-  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.18);
+  background: var(--accent);
+  box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.18);
 }
 
 @media (max-width: 720px) {
@@ -4604,11 +4614,11 @@ button:disabled {
   inset: 0;
   z-index: -1;
   border-radius: 8px;
-  border: 1px solid rgba(56, 189, 248, 0.42);
-  background: linear-gradient(180deg, rgba(56, 189, 248, 0.24), rgba(99, 102, 241, 0.14));
+  border: 1px solid rgba(var(--accent-rgb), 0.42);
+  background: linear-gradient(180deg, rgba(var(--accent-rgb), 0.24), rgba(var(--accent-2-rgb), 0.14));
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.1),
-    0 8px 18px -12px rgba(56, 189, 248, 0.75);
+    0 8px 18px -12px rgba(var(--accent-rgb), 0.75);
 }
 
 /* Mirrored grid: the canvas column takes the flexible track, the editor the fixed one. */
@@ -4658,10 +4668,11 @@ button:disabled {
 
 
 /* ============================================================================
-   APP THEMES (night | light | black) + LIQUID GLASS SURFACES
+   APP THEMES (light | black) + ACCENTS + LIQUID GLASS SURFACES
    ----------------------------------------------------------------------------
-   • `data-theme` lives on <html> (default "night", set by ResumeStudio and,
-     before first paint, by the inline script in layout.tsx).
+   • `data-theme` ("light" default | "black") and `data-accent` (sky default |
+     violet | emerald | amber | rose) live on <html>, set by ResumeStudio and,
+     before first paint, by the inline script in layout.tsx.
    • Tokens below retune the app chrome only. The resume sheet sets its own
      --ink / --panel / --muted inside `.resume-sheet` (resume.css), so paper
      themes, the live sheet and the printed CV never follow the app theme.
@@ -4670,51 +4681,9 @@ button:disabled {
      and the preview stay high-opacity for text contrast.
    ========================================================================== */
 
+/* The Light theme is the default and lives on :root, so the app opens in Light even before
+   `data-theme` is applied. `html[data-theme="black"]` below overrides it for the OLED mode. */
 :root {
-  /* ---- night (default): deep indigo-slate glass, cool cyan/blue speculars ---- */
-  --bg: #0b1020;
-  --bg-deep: #060a16;
-  --panel: #101728;
-  --panel-2: #141c30;
-  --panel-3: #19223a;
-  --hairline: rgba(148, 197, 255, 0.14);
-  --hairline-strong: rgba(160, 210, 255, 0.24);
-  --ink: #f3f6fa;
-  --muted: #93a0b8;
-  --muted-2: #6c7894;
-  --accent-soft: rgba(56, 189, 248, 0.14);
-  --accent-ring: rgba(56, 189, 248, 0.46);
-
-  /* ambient body glows */
-  --glow-1: rgba(56, 189, 248, 0.17);
-  --glow-2: rgba(99, 102, 241, 0.2);
-  --glow-3: rgba(125, 211, 252, 0.08);
-
-  /* glass recipe */
-  --glass-rgb: 22, 33, 62;
-  --glass-rgb-strong: 11, 17, 34;
-  --glass-alpha: 0.62;
-  --glass-alpha-strong: 0.86;
-  --glass-sat: 170%;
-  --glass-blur: 24px;
-  --glass-blur-sm: 14px;
-  --glass-border: rgba(160, 212, 255, 0.18);
-  --glass-border-strong: rgba(170, 220, 255, 0.3);
-  --glass-hairline: rgba(190, 228, 255, 0.2);
-  --spec-top: rgba(198, 232, 255, 0.34);
-  --spec-left: rgba(150, 205, 255, 0.16);
-  --spec-bottom: rgba(4, 8, 20, 0.55);
-  --glass-shadow: 0 24px 60px -28px rgba(2, 6, 22, 0.9), 0 10px 24px -14px rgba(2, 6, 22, 0.7);
-  --glass-shadow-sm: 0 10px 26px -16px rgba(2, 6, 22, 0.85), 0 2px 6px -2px rgba(2, 6, 22, 0.6);
-  --glass-highlight: rgba(190, 228, 255, 0.12);
-  --field-bg: rgba(6, 10, 22, 0.82);
-  --topbar-bg: rgba(9, 14, 30, 0.66);
-  --scrim: rgba(3, 6, 16, 0.62);
-  --tab-pill-bg: linear-gradient(180deg, rgba(120, 200, 255, 0.24), rgba(99, 102, 241, 0.15));
-}
-
-/* ---- light: daylight paper glass, cool white panes, crisp dark ink ---- */
-html[data-theme="light"] {
   color-scheme: light;
   --bg: #e9eef6;
   --bg-deep: #dde5f0;
@@ -4728,8 +4697,13 @@ html[data-theme="light"] {
   --muted-2: #64728a;
   --accent: #0369a1;
   --accent-2: #4f46e5;
-  --accent-soft: rgba(3, 105, 161, 0.1);
-  --accent-ring: rgba(3, 105, 161, 0.5);
+  --accent-rgb: 3, 105, 161;
+  --accent-2-rgb: 79, 70, 229;
+  --accent-bright: #38bdf8;
+  --accent-ink: #ffffff;
+  --accent-grad: linear-gradient(135deg, var(--accent) 0%, var(--accent) 45%, var(--accent-2) 100%);
+  --accent-soft: rgba(var(--accent-rgb), 0.1);
+  --accent-ring: rgba(var(--accent-rgb), 0.5);
   --ok: #059669;
   --warn: #b45309;
   --bad: #dc2626;
@@ -4743,10 +4717,10 @@ html[data-theme="light"] {
   --bad-ink-strong: #991b1b;
   --info-ink: #0369a1;
 
-  /* ambient body glows */
-  --glow-1: rgba(14, 165, 233, 0.16);
-  --glow-2: rgba(99, 102, 241, 0.13);
-  --glow-3: rgba(56, 189, 248, 0.1);
+  /* ambient body glows: follow the accent pair */
+  --glow-1: rgba(var(--accent-rgb), 0.16);
+  --glow-2: rgba(var(--accent-2-rgb), 0.12);
+  --glow-3: rgba(var(--accent-rgb), 0.08);
 
   /* glass recipe: bright translucent panes, hairline ink borders, soft daylight shadows */
   --glass-rgb: 255, 255, 255;
@@ -4754,6 +4728,8 @@ html[data-theme="light"] {
   --glass-alpha: 0.64;
   --glass-alpha-strong: 0.9;
   --glass-sat: 150%;
+  --glass-blur: 24px;
+  --glass-blur-sm: 14px;
   --glass-border: rgba(15, 23, 42, 0.12);
   --glass-border-strong: rgba(15, 23, 42, 0.22);
   --glass-hairline: rgba(15, 23, 42, 0.1);
@@ -4766,7 +4742,7 @@ html[data-theme="light"] {
   --field-bg: #ffffff;
   --topbar-bg: rgba(255, 255, 255, 0.74);
   --scrim: rgba(15, 23, 42, 0.36);
-  --tab-pill-bg: linear-gradient(180deg, rgba(14, 165, 233, 0.22), rgba(99, 102, 241, 0.12));
+  --tab-pill-bg: linear-gradient(180deg, rgba(var(--accent-rgb), 0.22), rgba(var(--accent-2-rgb), 0.12));
 }
 
 /* ---- black: true OLED canvas, minimal fill, crisp hairline glass borders ---- */
@@ -4781,9 +4757,18 @@ html[data-theme="black"] {
   --ink: #f5f6f8;
   --muted: #9aa0aa;
   --muted-2: #6f747e;
-  --accent-soft: rgba(56, 189, 248, 0.1);
-  --glow-1: rgba(56, 189, 248, 0.05);
-  --glow-2: rgba(99, 102, 241, 0.05);
+  /* Sky accent, bright variant for the OLED canvas (the other four live in the accent blocks) */
+  --accent: #38bdf8;
+  --accent-2: #6366f1;
+  --accent-rgb: 56, 189, 248;
+  --accent-2-rgb: 99, 102, 241;
+  --accent-bright: #7dd3fc;
+  --accent-ink: #06121c;
+  --accent-grad: linear-gradient(135deg, var(--accent-bright) 0%, var(--accent) 45%, var(--accent-2) 100%);
+  --accent-soft: rgba(var(--accent-rgb), 0.1);
+  --accent-ring: rgba(var(--accent-rgb), 0.46);
+  --glow-1: rgba(var(--accent-rgb), 0.06);
+  --glow-2: rgba(var(--accent-2-rgb), 0.05);
   --glow-3: transparent;
 
   --glass-rgb: 12, 12, 14;
@@ -4803,7 +4788,80 @@ html[data-theme="black"] {
   --field-bg: rgba(10, 10, 12, 0.92);
   --topbar-bg: rgba(0, 0, 0, 0.72);
   --scrim: rgba(0, 0, 0, 0.7);
-  --tab-pill-bg: linear-gradient(180deg, rgba(56, 189, 248, 0.2), rgba(56, 189, 248, 0.06));
+  --tab-pill-bg: linear-gradient(180deg, rgba(var(--accent-rgb), 0.2), rgba(var(--accent-rgb), 0.06));
+}
+
+/* ---- Accent colours ---------------------------------------------------------
+   Five chrome accents picked with `data-accent` on <html>. Sky is the default and
+   lives in :root (Light) / the black block above; the blocks below carry the other
+   four. Each accent sets the main colour, its gradient partner, both rgb tuples
+   (for alpha fills, rings and glows), and a bright tint for primary-button
+   highlights. Text and surface tokens are untouched, so contrast stays with the
+   theme. Values are chosen per theme: deeper on white glass, lighter on true black.
+   -------------------------------------------------------------------------- */
+
+html[data-accent="violet"] {
+  --accent: #6d28d9;
+  --accent-2: #c026d3;
+  --accent-rgb: 109, 40, 217;
+  --accent-2-rgb: 192, 38, 211;
+  --accent-bright: #a78bfa;
+}
+
+html[data-accent="emerald"] {
+  --accent: #047857;
+  --accent-2: #0e7490;
+  --accent-rgb: 4, 120, 87;
+  --accent-2-rgb: 14, 116, 144;
+  --accent-bright: #34d399;
+}
+
+html[data-accent="amber"] {
+  --accent: #b45309;
+  --accent-2: #c2410c;
+  --accent-rgb: 180, 83, 9;
+  --accent-2-rgb: 194, 65, 12;
+  --accent-bright: #f59e0b;
+}
+
+html[data-accent="rose"] {
+  --accent: #be123c;
+  --accent-2: #db2777;
+  --accent-rgb: 190, 18, 60;
+  --accent-2-rgb: 219, 39, 119;
+  --accent-bright: #fb7185;
+}
+
+html[data-theme="black"][data-accent="violet"] {
+  --accent: #a78bfa;
+  --accent-2: #e879f9;
+  --accent-rgb: 167, 139, 250;
+  --accent-2-rgb: 232, 121, 249;
+  --accent-bright: #c4b5fd;
+}
+
+html[data-theme="black"][data-accent="emerald"] {
+  --accent: #34d399;
+  --accent-2: #22d3ee;
+  --accent-rgb: 52, 211, 153;
+  --accent-2-rgb: 34, 211, 238;
+  --accent-bright: #6ee7b7;
+}
+
+html[data-theme="black"][data-accent="amber"] {
+  --accent: #fbbf24;
+  --accent-2: #fb923c;
+  --accent-rgb: 251, 191, 36;
+  --accent-2-rgb: 251, 146, 60;
+  --accent-bright: #fde68a;
+}
+
+html[data-theme="black"][data-accent="rose"] {
+  --accent: #fb7185;
+  --accent-2: #f472b6;
+  --accent-rgb: 251, 113, 133;
+  --accent-2-rgb: 244, 114, 182;
+  --accent-bright: #fda4af;
 }
 
 /* ---- light-theme adjustments ------------------------------------------------
@@ -4844,16 +4902,6 @@ html[data-theme="light"] .intro-grid {
   background-image:
     linear-gradient(rgba(15, 23, 42, 0.05) 1px, transparent 1px),
     linear-gradient(90deg, rgba(15, 23, 42, 0.05) 1px, transparent 1px);
-}
-
-/* Active pills and highlighted cards keep a readable edge on the light glass. */
-html[data-theme="light"] .hand-key-pill,
-html[data-theme="light"] .theme-key-pill,
-html[data-theme="light"] .view-switch-pill,
-html[data-theme="light"] .segmented-pill,
-html[data-theme="light"] .mobile-switch-pill,
-html[data-theme="light"] .accordion-card.is-active {
-  border-color: rgba(3, 105, 161, 0.45);
 }
 
 /* Soft ink wash instead of white-alpha button sheens. */
@@ -5003,9 +5051,9 @@ body {
 .top-icon-btn { color: var(--ink); }
 
 .btn-primary {
-  background: linear-gradient(135deg, #5fd0ff 0%, #38bdf8 44%, #6366f1 100%);
+  background: var(--accent-grad);
   box-shadow:
-    0 12px 28px -12px rgba(56, 189, 248, 0.75),
+    0 12px 28px -12px rgba(var(--accent-rgb), 0.75),
     inset 0 1px 0 rgba(255, 255, 255, 0.5),
     inset 0 -1px 0 rgba(4, 10, 24, 0.35);
 }
@@ -5034,15 +5082,15 @@ body {
 }
 
 .hand-key-pill {
-  border-color: rgba(56, 189, 248, 0.46);
+  border-color: rgba(var(--accent-rgb), 0.46);
   background: var(--tab-pill-bg);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.28),
     inset 1px 0 0 rgba(160, 220, 255, 0.14),
-    0 8px 18px -12px rgba(56, 189, 248, 0.8);
+    0 8px 18px -12px rgba(var(--accent-rgb), 0.8);
 }
 
-/* ---- Theme switch (Night / Dark / Black) ---- */
+/* ---- Theme switch (Light / Black) ---- */
 .theme-switch-wrap {
   display: flex;
   align-items: center;
@@ -5097,17 +5145,101 @@ body {
   z-index: -1;
   border-radius: 8px;
   background: var(--tab-pill-bg);
-  border: 1px solid rgba(56, 189, 248, 0.46);
+  border: 1px solid rgba(var(--accent-rgb), 0.46);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.3),
     inset 1px 0 0 rgba(160, 220, 255, 0.16),
-    0 8px 18px -12px rgba(56, 189, 248, 0.85);
+    0 8px 18px -12px rgba(var(--accent-rgb), 0.85);
 }
 
 .theme-key-icon,
 .theme-key-text { position: relative; }
 
 .theme-key-black .theme-key-icon { fill: currentColor; }
+
+/* ---------- Accent switch (Sky / Violet / Emerald / Amber / Rose) ---------- */
+
+.accent-switch-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+.accent-switch-label {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted-2);
+}
+
+.accent-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 11px;
+  border: 1px solid var(--glass-border);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.015)),
+    rgba(var(--glass-rgb), calc(var(--glass-alpha) * 0.9));
+  -webkit-backdrop-filter: blur(var(--glass-blur-sm)) saturate(var(--glass-sat));
+  backdrop-filter: blur(var(--glass-blur-sm)) saturate(var(--glass-sat));
+  box-shadow:
+    inset 0 1px 0 var(--spec-top),
+    inset 1px 0 0 var(--spec-left),
+    inset 0 -1px 0 var(--spec-bottom),
+    var(--glass-shadow-sm);
+}
+
+.accent-key {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+}
+
+.accent-key-dot {
+  position: relative;
+  width: 12px;
+  height: 12px;
+  border-radius: 99px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    0 1px 3px rgba(15, 23, 42, 0.35);
+  transition: transform 0.2s ease;
+}
+
+.accent-key:hover .accent-key-dot { transform: scale(1.12); }
+
+/* Shared-layout ring (layoutId="accent-switch-ring"): glides between dots, tinted with the accent. */
+.accent-key-ring {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 8px;
+  border: 1.5px solid var(--accent);
+  background: rgba(var(--accent-rgb), 0.12);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 6px 14px -10px rgba(var(--accent-rgb), 0.85);
+}
+
+/* Light theme: quiet ink ring instead of the white-alpha sheen. */
+html[data-theme="light"] .accent-key-ring {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.7),
+    0 6px 14px -10px rgba(var(--accent-rgb), 0.6);
+}
 
 /* ---------- Workspace panes ---------- */
 
@@ -5172,11 +5304,11 @@ body {
 .segmented-pill,
 .mobile-switch-pill {
   background: var(--tab-pill-bg);
-  border: 1px solid rgba(56, 189, 248, 0.42);
+  border: 1px solid rgba(var(--accent-rgb), 0.42);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.28),
     inset 1px 0 0 rgba(160, 220, 255, 0.14),
-    0 8px 16px -12px rgba(56, 189, 248, 0.8);
+    0 8px 16px -12px rgba(var(--accent-rgb), 0.8);
 }
 
 .editor-tab-pill {
@@ -5225,12 +5357,12 @@ body {
 }
 
 .accordion-card.is-active {
-  border-color: rgba(56, 189, 248, 0.5);
+  border-color: rgba(var(--accent-rgb), 0.5);
   box-shadow:
     inset 0 1px 0 var(--spec-top),
     inset 1px 0 0 var(--spec-left),
-    0 0 0 1px rgba(56, 189, 248, 0.14),
-    0 22px 46px -32px rgba(56, 189, 248, 0.65);
+    0 0 0 1px rgba(var(--accent-rgb), 0.14),
+    0 22px 46px -32px rgba(var(--accent-rgb), 0.65);
 }
 
 .accordion-index {
@@ -5398,6 +5530,7 @@ body {
 @media (max-width: 1599px) {
   .hand-switch-label,
   .theme-switch-label,
+  .accent-switch-label,
   .hand-key-text,
   .theme-key-text { display: none; }
 
@@ -5423,8 +5556,10 @@ body {
   }
 
   .topbar .telemetry { order: 1; }
-  /* The Hand switch is hidden below 1024px, so the Theme switch takes the right-aligned slot. */
+  /* The Hand switch is hidden below 1024px, so the Theme switch takes the right-aligned slot
+     and the Accent dots sit right beside it. */
   .topbar .theme-switch-wrap { order: 3; margin-left: auto; }
+  .topbar .accent-switch-wrap { order: 3; }
   .topbar .top-actions {
     order: 4;
     flex: 1 1 100%;

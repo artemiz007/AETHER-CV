@@ -6,6 +6,7 @@ import { Download, Info, LoaderCircle, Printer, Upload } from "lucide-react";
 import { BrandMark } from "@/components/ui/BrandMark";
 import { HandSwitch } from "@/components/ui/HandSwitch";
 import { InstallAppButton } from "@/components/ui/InstallAppButton";
+import { AccentSwitch } from "@/components/ui/AccentSwitch";
 import { ThemeSwitch } from "@/components/ui/ThemeSwitch";
 import { APP_NAME, APP_VERSION, SCHEMA_VERSION } from "@/lib/design";
 import { createExportEnvelope, parseImportPayload, ResumeValidationError } from "@/lib/validation";
@@ -18,7 +19,7 @@ import {
 import { parseResumeText, ResumeTextError, type ImportSource, type ParsedResume } from "@/lib/resumeTextParser";
 import { convertJsonResume, isJsonResumeDocument } from "@/lib/jsonResume";
 import { DETENTS, SPRINGS } from "@/lib/motion/motion-tokens";
-import type { AppThemeMode } from "@/lib/appTheme";
+import type { AppAccentId, AppThemeMode } from "@/lib/appTheme";
 import type { EditorSide } from "@/lib/layoutPrefs";
 import { formatCount, isoDateStamp, slugify } from "@/lib/utils";
 import { useResumeStore } from "@/store/useResumeStore";
@@ -63,6 +64,8 @@ export function TopBar({
   onEditorSideChange,
   themeMode,
   onThemeModeChange,
+  appAccent,
+  onAppAccentChange,
 }: {
   data: ResumeData;
   report: AtsReport;
@@ -76,9 +79,12 @@ export function TopBar({
   /** Which side the editor pane sits on (left/right hand switch). */
   editorSide: EditorSide;
   onEditorSideChange: (side: EditorSide) => void;
-  /** App appearance (Night / Light / Black) for the glass surfaces. */
+  /** App appearance (Light / Black) for the glass surfaces. */
   themeMode: AppThemeMode;
   onThemeModeChange: (mode: AppThemeMode) => void;
+  /** App accent colour (Sky / Violet / Emerald / Amber / Rose) for the chrome. */
+  appAccent: AppAccentId;
+  onAppAccentChange: (accent: AppAccentId) => void;
 }) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [importing, setImporting] = useState(false);
@@ -278,6 +284,8 @@ export function TopBar({
       <HandSwitch side={editorSide} onChange={onEditorSideChange} />
 
       <ThemeSwitch mode={themeMode} onChange={onThemeModeChange} />
+
+      <AccentSwitch accent={appAccent} onChange={onAppAccentChange} />
 
       <div className="top-actions" role="group" aria-label="Resume file actions">
         <motion.button

@@ -76,8 +76,8 @@ export function AtsPanel({
             >
               <defs>
                 <linearGradient id="ats-score-gradient" x1="10" y1="78" x2="78" y2="10" gradientUnits="userSpaceOnUse">
-                  <stop stopColor="#6366F1" />
-                  <stop offset="1" stopColor="#38BDF8" />
+                  <stop style={{ stopColor: "var(--accent-2, #6366F1)" }} />
+                  <stop offset="1" style={{ stopColor: "var(--accent, #38BDF8)" }} />
                 </linearGradient>
               </defs>
               <circle
