@@ -39,7 +39,6 @@ export function InstallAppButton({
       type="button"
       className="btn btn-ghost top-icon-btn install-btn"
       onClick={handleClick}
-      whileHover={DETENTS.hoverSubtle}
       whileTap={DETENTS.press}
       transition={SPRINGS.detent}
       aria-label="Install AETHER // CV as an app"

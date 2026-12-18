@@ -311,7 +311,6 @@ export function TopBar({
       <div className="top-actions" role="group" aria-label="Resume file actions">
         <motion.button
           type="button"
-          whileHover={DETENTS.hoverSubtle}
           whileTap={DETENTS.press}
           transition={SPRINGS.detent}
           className="btn btn-ghost top-icon-btn"
@@ -330,7 +329,6 @@ export function TopBar({
         </motion.button>
         <motion.button
           type="button"
-          whileHover={DETENTS.hoverSubtle}
           whileTap={DETENTS.press}
           transition={SPRINGS.detent}
           className="btn btn-ghost top-icon-btn"
@@ -344,7 +342,6 @@ export function TopBar({
         <InstallAppButton onNotify={onNotify} />
         <motion.button
           type="button"
-          whileHover={DETENTS.hoverSubtle}
           whileTap={DETENTS.press}
           transition={SPRINGS.detent}
           className="btn btn-ghost top-icon-btn"
@@ -359,7 +356,6 @@ export function TopBar({
           type="button"
           className="btn btn-primary top-print-btn"
           onClick={onPrint}
-          whileHover={DETENTS.hover}
           whileTap={DETENTS.press}
           transition={SPRINGS.detent}
           aria-label="Print or save as PDF"

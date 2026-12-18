@@ -160,17 +160,22 @@ export const SPATIAL = {
 } as const;
 
 /**
- * Spring-backed hover/press presets for buttons and controls. Every one is a
- * 3D detent: hover floats the control a few pixels toward the viewer, press
- * tips it back around its top edge (`rotateX`) with a quick scale dip.
- * `transformPerspective` is part of the transform so the key gets its own
- * vanishing point without needing a wrapper.
+ * Spring-backed hover/press presets for buttons and controls: a quick scale
+ * dip + 1px drop on press, a small scale lift on hover.
+ *
+ * Deliberately 2D (scale + y only). Every value here is animated by Framer on
+ * each pointer enter/leave, so it must never contain `transformPerspective`,
+ * `rotateX` or `z`: a spring on the perspective makes it swing from 0 up to
+ * 640 and back to a fraction of a pixel while translateZ is still non-zero,
+ * which makes compact controls (especially icon-only buttons) visibly zoom
+ * and re-rasterize as the pointer sweeps across them. Depth stays on the
+ * cards, sheets, panels and overlays, where it belongs.
  */
 export const DETENTS = {
-  press: { scale: 0.955, y: 1, rotateX: 7, transformPerspective: DEPTH.perspective.key },
-  hover: { scale: 1.03, y: -1, z: DEPTH.z.key, transformPerspective: DEPTH.perspective.key },
-  /** Very subtle lift for wide controls such as segmented buttons. */
-  hoverSubtle: { scale: 1.014, y: -0.5, z: Math.round(DEPTH.z.key * 0.5), transformPerspective: DEPTH.perspective.key },
+  press: { scale: 0.955, y: 1 },
+  hover: { scale: 1.025, y: -1 },
+  /** Very subtle lift for wide controls such as segmented buttons and switch keys. */
+  hoverSubtle: { scale: 1.012, y: -0.5 },
   transition: SPRINGS.detent,
 } as const;
 
@@ -207,12 +212,16 @@ export const REVEAL = {
  */
 export const LIST_ITEM: Variants = {
   initial: { opacity: 0, y: -10, scale: 0.985, rotateX: 14, z: -24, transformPerspective: DEPTH.perspective.card },
+  // transformPerspective is repeated here so it stays constant through the entrance; leaving it
+  // out would let Framer spring the perspective itself from 1100 down to 0 while z and rotateX
+  // are still moving (an animated lens, not a pose).
   animate: {
     opacity: 1,
     y: 0,
     scale: 1,
     rotateX: 0,
     z: 0,
+    transformPerspective: DEPTH.perspective.card,
     transition: { ...SPRINGS.studio, opacity: { duration: DURATIONS.quick, ease: EASINGS.out } },
   },
   exit: {
@@ -232,6 +241,7 @@ export const LIST_ROW: Variants = {
     y: 0,
     scale: 1,
     rotateX: 0,
+    transformPerspective: DEPTH.perspective.card,
     transition: { ...SPRINGS.studio, opacity: { duration: DURATIONS.quick, ease: EASINGS.out } },
   },
   exit: {
