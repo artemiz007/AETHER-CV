@@ -22,6 +22,7 @@ A futuristic, telemetry-driven resume studio. Edit on the left, watch the live r
 - **Perfect CV checklist** — the ATS tab turns the score into a ten-point finish-line list (contact details, headline, 40–90 word summary, complete roles and dates, two or more bullets per role, quantified bullets, grouped skills, headline metrics, and an ATS score of 75+), each failing item with a concrete next step.
 - **Telemetry bar** — live word count, completion percentage, and ATS readability index, all updating as you type.
 - **ATS analyzer** — a client-side engine that scores impact, action verbs, contact details, keyword overlap, and clarity. Paste a target job description to see matched and missing keywords, then jump straight to the section that needs work.
+- **Job-link import (ATS tab)** — paste a job link instead of the description text and the studio reads the posting itself and fills the target role description, so the same keyword match, checklist and score run against the real ad. Links on **Greenhouse** (`boards.greenhouse.io`, `job-boards.greenhouse.io`, EU hosts and `embed/job_app` links), **Lever** (`jobs.lever.co`), **Ashby** (`jobs.ashbyhq.com`) and **SmartRecruiters** (`jobs.smartrecruiters.com`) are read through their public job feeds and rebuilt as clean plain text (title, sections, bullets) with an "Imported from …" summary showing role, company, location and word count. Other career pages are tried directly. LinkedIn, Indeed, Glassdoor, ZipRecruiter, Workday, Monster, Wellfound, Dice and Google Careers block cross-origin reads, so those links get a clear message asking for the pasted text instead. The read is done by the visitor's browser straight from the job site — no proxy, nothing sent to AETHER, cookies omitted — and the source lives in `src/lib/jobLink.ts`.
 - **Bullet rewriter** — "Enhance" suggests outcome-first, concise, and metric-led rewrites for any bullet. This is a local preset engine (no network calls); apply a suggestion and the preview and ATS score refresh instantly.
 - **JSON import / export** — export your resume, design, and target job description as a versioned backup, and import it back with strict validation. Import also accepts a bare snapshot or bare resume data, and rejected files get a specific reason: the exact field and expected type or the JSON error location. **[JSON Resume](https://jsonresume.org) documents** (`basics`, `work`, `education`, `skills`, `languages`, `projects`) are converted automatically and opened in the review dialog before anything changes.
 - **PDF, Word (.docx), and text import** — pick a PDF, a Word `.docx`, or a `.txt`/`.md` resume and the browser extracts its text, maps it heuristically into profile, summary, experience, education, skills, projects, and impact metrics, and opens a **review dialog** showing exactly what was read (plus notes on anything uncertain) before you replace your content. Layout settings and the target job description are kept.
@@ -64,6 +65,7 @@ Greeting and About overlays are ordinary React components (`src/components/ui/In
 | PWA icons | `scripts/generate_icons.py` → `public/icons/{icon-192,icon-512,icon-maskable-192,icon-maskable-512,apple-touch-icon}.png` | Pure-stdlib Python (`python3 scripts/generate_icons.py`), regenerates every PNG from the `icon.svg` colours. Manifest and icon links are emitted by `src/app/manifest.ts` and `src/app/layout.tsx` with the base path applied. |
 | Custom accent colour | `accentCssVars()` in `src/lib/design.ts` | Applied as inline `--accent*` / `--tint*` variables on the sheet when the accent is `custom`; contrast-adjusted per paper. |
 | Photo limits | `PHOTO_*` constants in `src/lib/photo.ts` | Inputs up to 16 MB are accepted, decoded, cropped to a 512 px square JPEG (quality steps down until under `PHOTO_DATA_URL_MAX`), and stored as a data URL. |
+| Job-link sources | `src/lib/jobLink.ts` (`parseJobLink`, `ATS_READERS`, `BLOCKED_PORTALS`) + `src/components/editor/JobLinkImport.tsx` | Each ATS adapter maps one URL shape to its public feed; add a portal by extending `classifyAts` and `ATS_READERS`. Only plain CORS-safe requests are sent (no custom headers). A pasted link is fetched only from the job site itself. |
 | Donation box | `SUPPORT_CONFIG` in `src/lib/support.ts` | Set `enabled: true` and paste `https://` links (Ko-fi, Buy Me a Coffee, GitHub Sponsors, custom) and/or a UPI id. Only https links are rendered; the box opens them in a new tab and never processes payments. |
 
 ## Motion and depth system
@@ -123,7 +125,7 @@ A sample profile (Maya Chen, Senior Product Engineer) and a sample job descripti
 src/
   app/                 layout, page, manifest.ts (PWA manifest), global styles, resume + print stylesheet
   components/
-    editor/            accordion forms, ATS panel, design deck, enhance modal
+    editor/            accordion forms, ATS panel + JobLinkImport, design deck, enhance modal
     canvas/            resume sheet, toolbar, print document, five views (Executive, Chronicle, Matrix, Spotlight, Ledger)
     motion/            MotionProvider, TiltCard3D, SpatialStage, StudioTransition
     ui/                modal, toasts, form controls, confirm dialog, boot + intro, donate box, primitives,
@@ -132,7 +134,7 @@ src/
   hooks/               useInstallPrompt.ts (browser install prompt via useSyncExternalStore)
   lib/                 ATS analyzer, perfect-CV checklist, validation, sample data, display helpers,
                        photo crop helpers, donation config (support.ts), appTheme.ts, installPrompt.ts,
-                       layoutPrefs.ts
+                       layoutPrefs.ts, jobLink.ts (job-link reader for the ATS tab)
     motion/            motion-tokens.ts — springs, easings, durations, stagger, tilt/spatial limits
   store/               Zustand store with localStorage persistence
   types/               shared resume and design types

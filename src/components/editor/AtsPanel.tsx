@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { Check, Minus, ShieldCheck, Sparkles } from "lucide-react";
+import { JobLinkImport } from "@/components/editor/JobLinkImport";
 import { TiltCard3D } from "@/components/motion/TiltCard3D";
 import { SAMPLE_JOB_DESCRIPTION } from "@/lib/sampleResume";
 import { buildPerfectChecks, perfectProgress } from "@/lib/cvChecklist";
@@ -239,6 +240,7 @@ export function AtsPanel({
             </button>
           </div>
         </div>
+        <JobLinkImport onNotify={onNotify} />
         <label htmlFor="target-jd" className="visually-hidden">
           Paste the job description you want to target
         </label>
@@ -248,7 +250,7 @@ export function AtsPanel({
           rows={8}
           value={targetJD}
           maxLength={TEXT_LIMITS.jd}
-          placeholder="Paste a job description here to see matched and missing keywords. Nothing leaves this browser."
+          placeholder="Or paste the job description text here to see matched and missing keywords. Nothing leaves this browser."
           onChange={(event) => setTargetJD(event.target.value)}
         />
         <div className="jd-meta">
@@ -326,8 +328,9 @@ export function AtsPanel({
           </>
         ) : (
           <p className="empty-note">
-            Paste a job description above or use the sample target role. Overlap is measured
-            against the words in your resume, including skills, projects, and experience.
+            Import a job link or paste a description above (or use the sample target role).
+            Overlap is measured against the words in your resume, including skills, projects,
+            and experience.
           </p>
         )}
       </section>

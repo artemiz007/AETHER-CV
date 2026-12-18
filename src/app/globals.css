@@ -5349,3 +5349,146 @@ body {
     filter: none !important;
   }
 }
+
+
+/* ============================================================================
+   JOB-LINK IMPORT (ATS tab)
+   ----------------------------------------------------------------------------
+   The link field and Import button sit inside the "Target role description"
+   glass card, above the textarea. `.jd-link-field` wraps the input so the link
+   icon can sit inside the field; the imported summary is a quiet glass strip
+   that only renders while the imported text is still the target description.
+   ========================================================================== */
+
+.jd-import {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.jd-link-form {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.jd-link-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.jd-link-field > svg {
+  position: absolute;
+  left: 11px;
+  color: var(--muted-2);
+  pointer-events: none;
+}
+
+.jd-link-input {
+  height: 36px;
+  padding: 0 11px 0 31px;
+  font-size: 12px;
+}
+
+.jd-link-input:disabled {
+  opacity: 0.7;
+}
+
+.jd-link-btn {
+  flex: none;
+  min-height: 36px;
+  height: 36px;
+  padding: 0 13px;
+  font-size: 12px;
+  gap: 6px;
+}
+
+.jd-link-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.jd-link-hint {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--muted-2);
+}
+
+.jd-link-error {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(248, 113, 113, 0.42);
+  background: linear-gradient(180deg, rgba(248, 113, 113, 0.14), rgba(248, 113, 113, 0.07));
+  color: #fecaca;
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+.jd-link-error-hint {
+  color: rgba(254, 202, 202, 0.76);
+}
+
+.jd-import-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--glass-border);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.012)),
+    rgba(var(--glass-rgb), calc(var(--glass-alpha) * 0.78));
+  box-shadow:
+    inset 0 1px 0 var(--spec-top),
+    inset 1px 0 0 var(--spec-left);
+}
+
+.jd-import-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #6ee7b7;
+  white-space: nowrap;
+}
+
+.jd-import-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.jd-import-meta {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  color: var(--muted-2);
+  white-space: nowrap;
+}
+
+.jd-import-count {
+  margin-left: auto;
+}
+
+@media (max-width: 400px) {
+  .jd-import-count {
+    margin-left: 0;
+    flex: 1 1 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jd-import .spin {
+    animation: none;
+  }
+}
