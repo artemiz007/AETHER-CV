@@ -20,7 +20,7 @@ import { IntroScreen } from "@/components/ui/IntroScreen";
 import { Toast } from "@/components/ui/Toast";
 import { analyzeResume } from "@/lib/atsAnalyzer";
 import { APP_THEME_META, appThemeColor, type AppThemeMode } from "@/lib/appTheme";
-import { BOOT_HOLD_MS } from "@/lib/boot-timing";
+import { BOOT_HOLD_MS, BOOT_HYDRATE_FAILSAFE_MS } from "@/lib/boot-timing";
 import { readEditorSide, writeEditorSide, type EditorSide } from "@/lib/layoutPrefs";
 import { countWords, getAllBullets } from "@/lib/resumeDisplay";
 import type { ImportSource, ParsedResume } from "@/lib/resumeTextParser";
@@ -430,15 +430,24 @@ export default function ResumeStudio() {
       }, BOOT_HOLD_MS);
     }
 
-    Promise.resolve(useResumeStore.persist.rehydrate())
-      .catch(() => undefined)
-      .finally(() => {
-        if (active) setHydrated(true);
-      });
+    const release = () => {
+      if (active) setHydrated(true);
+    };
+
+    // The curtain must never stay up because of storage: a corrupt snapshot, a storage API that
+    // throws (private mode, blocked site data) or a rehydrate call that never settles all fall
+    // through to `release`, so the studio opens with the default data instead of stalling here.
+    try {
+      Promise.resolve(useResumeStore.persist.rehydrate()).catch(() => undefined).finally(release);
+    } catch {
+      release();
+    }
+    const failsafeTimer = window.setTimeout(release, BOOT_HYDRATE_FAILSAFE_MS);
 
     return () => {
       active = false;
       if (holdTimer !== null) window.clearTimeout(holdTimer);
+      window.clearTimeout(failsafeTimer);
     };
   }, []);
 

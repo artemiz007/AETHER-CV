@@ -138,6 +138,13 @@ const BLOCKED_PORTALS: Array<{ label: string; match: (host: string, url: URL) =>
   { label: "Wellfound", match: (host) => host === "wellfound.com" || host.endsWith(".wellfound.com") },
   { label: "Dice", match: (host) => host === "dice.com" || host.endsWith(".dice.com") },
   {
+    // Naukrigulf's edge answers non-browser reads with a reset or no response at all and sends no
+    // CORS headers, so a browser fetch can never read the posting; refuse instantly instead of
+    // letting the request sit until the 12 s timeout.
+    label: "Naukrigulf",
+    match: (host) => host === "naukrigulf.com" || host.endsWith(".naukrigulf.com"),
+  },
+  {
     label: "Google Careers",
     match: (host, url) =>
       host === "careers.google.com" ||

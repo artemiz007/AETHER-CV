@@ -10,6 +10,13 @@ export const BOOT_HOLD_MS = 2500;
 /** The same hold in seconds, for Framer Motion transitions. */
 export const BOOT_HOLD_S = BOOT_HOLD_MS / 1000;
 
+/**
+ * Upper bound on waiting for localStorage rehydration (ms). The curtain lifts once this
+ * passes even if the persisted snapshot never finishes loading (for example locked or
+ * failing storage), so the studio always opens with the default or last-saved data.
+ */
+export const BOOT_HYDRATE_FAILSAFE_MS = 5000;
+
 /** When the bar starts filling, counted from the moment BootScreen mounts (s). */
 export const BOOT_BAR_DELAY_S = 0.5;
 
