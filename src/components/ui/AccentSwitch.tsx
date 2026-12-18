@@ -42,6 +42,7 @@ export function AccentSwitch({
               onClick={() => {
                 if (!active) onChange(id);
               }}
+              whileHover={DETENTS.hoverSubtle}
               whileTap={DETENTS.press}
               transition={SPRINGS.detent}
             >

@@ -8,7 +8,7 @@ import { TiltCard3D } from "@/components/motion/TiltCard3D";
 import { SAMPLE_JOB_DESCRIPTION } from "@/lib/sampleResume";
 import { buildPerfectChecks, perfectProgress } from "@/lib/cvChecklist";
 import { TEXT_LIMITS } from "@/lib/design";
-import { DURATIONS, EASINGS } from "@/lib/motion/motion-tokens";
+import { DURATIONS, EASINGS, TILT } from "@/lib/motion/motion-tokens";
 import { countWords } from "@/lib/resumeDisplay";
 import { cn } from "@/lib/utils";
 import { useResumeStore } from "@/store/useResumeStore";
@@ -64,7 +64,7 @@ export function AtsPanel({
 
   return (
     <div className="ats-panel">
-      <TiltCard3D className="tilt-card-score" glare>
+      <TiltCard3D className="tilt-card-score" glare maxTilt={TILT.heroTiltDeg}>
       <section className="ats-card score-card" aria-labelledby="ats-score-title">
         <div className="score-main">
           <div className="score-ring-wrap">

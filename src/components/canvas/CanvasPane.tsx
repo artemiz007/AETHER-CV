@@ -143,6 +143,7 @@ export function CanvasPane({
               disabled={zoom <= MIN_ZOOM + 0.001}
               aria-label="Zoom out"
               title="Zoom out"
+              whileHover={zoom <= MIN_ZOOM + 0.001 ? undefined : LIFT}
               whileTap={zoom <= MIN_ZOOM + 0.001 ? undefined : TAP}
               transition={DETENTS.transition}
             >
@@ -158,6 +159,7 @@ export function CanvasPane({
               disabled={zoom >= MAX_ZOOM - 0.001}
               aria-label="Zoom in"
               title="Zoom in"
+              whileHover={zoom >= MAX_ZOOM - 0.001 ? undefined : LIFT}
               whileTap={zoom >= MAX_ZOOM - 0.001 ? undefined : TAP}
               transition={DETENTS.transition}
             >
@@ -169,6 +171,7 @@ export function CanvasPane({
               onClick={() => setZoom(fitZoom)}
               aria-label={`Fit sheet to pane width (${fitPercent} percent)`}
               title={`Fit to pane width (${fitPercent}%)`}
+              whileHover={LIFT}
               whileTap={TAP}
               transition={DETENTS.transition}
             >
@@ -186,6 +189,11 @@ export function CanvasPane({
         role="region"
         aria-label="Resume canvas. Scroll to pan; use the zoom controls above to resize the sheet."
       >
+        {/* 3D stage floor behind the sheet: a perspective grid plane and two light pools. Decorative. */}
+        <div className="canvas-depth" aria-hidden="true">
+          <span className="canvas-depth-aura" />
+          <span className="canvas-depth-floor" />
+        </div>
         <div className="canvas-stage-inner">
           <div
             className="sheet-scale"

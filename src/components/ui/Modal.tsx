@@ -3,10 +3,9 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { X } from "lucide-react";
-import { DURATIONS, SPRINGS } from "@/lib/motion/motion-tokens";
+import { DEPTH, DURATIONS, OVERLAY_3D, SPRINGS } from "@/lib/motion/motion-tokens";
 import { cn } from "@/lib/utils";
 
-const SPRING = SPRINGS.studio;
 const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -111,10 +110,11 @@ export function Modal({
             aria-labelledby={titleId}
             aria-describedby={description ? descriptionId : undefined}
             tabIndex={-1}
-            initial={{ opacity: 0, y: 18, scale: 0.97 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 10, scale: 0.985 }}
-            transition={SPRING}
+            style={{ transformPerspective: DEPTH.perspective.overlay, transformOrigin: "50% 88%" }}
+            initial={OVERLAY_3D.modal.initial}
+            animate={OVERLAY_3D.modal.animate}
+            exit={OVERLAY_3D.modal.exit}
+            transition={SPRINGS.studio}
           >
             <header className="modal-head">
               <div className="modal-head-copy">

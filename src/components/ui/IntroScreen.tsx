@@ -5,7 +5,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { ArrowRight, Info, Layers, ScanSearch, ShieldCheck, Upload } from "lucide-react";
 import { BrandMark } from "./BrandMark";
 import { APP_NAME, APP_VERSION } from "@/lib/design";
-import { DURATIONS, EASINGS, SPRINGS, STAGGER } from "@/lib/motion/motion-tokens";
+import { DEPTH, DURATIONS, EASINGS, SPRINGS, STAGGER } from "@/lib/motion/motion-tokens";
 
 const HIGHLIGHTS = [
   { icon: Layers, title: "Three live layouts", copy: "Editorial, timeline, and matrix views of the same resume." },
@@ -52,12 +52,14 @@ export function IntroScreen({
         >
           <div className="intro-grid" aria-hidden="true" />
           <div className="intro-glow" aria-hidden="true" />
+          <div className="intro-floor" aria-hidden="true" />
 
           <motion.div
             className="intro-card"
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 10, transition: { duration: 0.18 } }}
+            style={{ transformPerspective: DEPTH.perspective.overlay, transformOrigin: "50% 100%" }}
+            initial={{ opacity: 0, y: 36, rotateX: 12, scale: 0.94 }}
+            animate={{ opacity: 1, y: 0, rotateX: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 16, rotateX: 6, scale: 0.97, transition: { duration: 0.2, ease: EASINGS.in } }}
             transition={SPRINGS.studio}
           >
             <div className="intro-brand">
@@ -83,9 +85,10 @@ export function IntroScreen({
                 <motion.li
                   key={title}
                   className="intro-highlight"
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.12 + index * STAGGER.tight, duration: DURATIONS.base, ease: EASINGS.out }}
+                  style={{ transformPerspective: DEPTH.perspective.card, transformOrigin: "50% 100%" }}
+                  initial={{ opacity: 0, y: 10, rotateX: 26, z: -30 }}
+                  animate={{ opacity: 1, y: 0, rotateX: 0, z: 0 }}
+                  transition={{ delay: 0.16 + index * STAGGER.tight, duration: DURATIONS.slow, ease: EASINGS.out }}
                 >
                   <span className="intro-highlight-icon" aria-hidden="true">
                     <Icon size={16} />

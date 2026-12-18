@@ -49,6 +49,7 @@ export function ThemeSwitch({
               onClick={() => {
                 if (!active) onChange(id);
               }}
+              whileHover={DETENTS.hoverSubtle}
               whileTap={DETENTS.press}
               transition={SPRINGS.detent}
             >

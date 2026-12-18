@@ -2,7 +2,7 @@
 
 import type { AriaRole, ReactNode, Ref } from "react";
 import { AnimatePresence, motion, type Variants } from "framer-motion";
-import { DURATIONS, EASINGS, SPRINGS } from "@/lib/motion/motion-tokens";
+import { DEPTH, DURATIONS, EASINGS, SPRINGS } from "@/lib/motion/motion-tokens";
 
 export type StudioTransitionVariant =
   /** Mode "wait": the old panel leaves, then the new one enters. */
@@ -48,16 +48,42 @@ export function StudioTransition({
   );
 }
 
+/**
+ * Panels fold down onto the deck: a few degrees of rotateX from the top edge
+ * plus a small scale, settling flat on the `reveal` spring. At rest every
+ * transform is back to its default, so the panel (and any fields inside it)
+ * stays flat and crisp; reduced motion keeps only the opacity fade.
+ */
 const PANEL_VARIANTS: Variants = {
-  initial: { opacity: 0, y: 10 },
-  // The slide settles on the soft `reveal` spring (tokens) while opacity fades on the house ease-out,
+  initial: {
+    opacity: 0,
+    y: 14,
+    rotateX: 7,
+    scale: 0.985,
+    transformPerspective: DEPTH.perspective.card,
+  },
+  // The fold settles on the soft `reveal` spring (tokens) while opacity fades on the house ease-out,
   // so tab panels and editor views land gently instead of stopping at the end of a tween.
   animate: {
     opacity: 1,
     y: 0,
-    transition: { ...SPRINGS.reveal, opacity: { duration: DURATIONS.quick + 0.04, ease: EASINGS.out } },
+    rotateX: 0,
+    scale: 1,
+    transformPerspective: DEPTH.perspective.card,
+    transition: {
+      ...SPRINGS.reveal,
+      rotateX: SPRINGS.reveal,
+      opacity: { duration: DURATIONS.quick + 0.04, ease: EASINGS.out },
+    },
   },
-  exit: { opacity: 0, y: -6, transition: { duration: DURATIONS.quick, ease: EASINGS.in } },
+  exit: {
+    opacity: 0,
+    y: -8,
+    rotateX: -5,
+    scale: 0.99,
+    transformPerspective: DEPTH.perspective.card,
+    transition: { duration: DURATIONS.quick, ease: EASINGS.in },
+  },
 };
 
 const FADE_VARIANTS: Variants = {
@@ -103,6 +129,7 @@ export function StudioPanel({
       initial="initial"
       animate="animate"
       exit="exit"
+      style={variant === "fade" ? undefined : { transformOrigin: "50% 0%" }}
     >
       {children}
     </motion.div>

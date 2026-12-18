@@ -328,7 +328,7 @@ button:disabled {
 }
 
 .btn:active:not(:disabled) {
-  transform: translateY(1px);
+  transform: translateY(1px) scale(0.965);
 }
 
 .btn:disabled {
@@ -2669,20 +2669,24 @@ button:disabled {
     radial-gradient(640px 460px at 72% 82%, rgba(99, 102, 241, 0.13), transparent 72%);
 }
 
+/* The boot grid is a floor: a wide plane hinged at the bottom edge and laid
+   flat toward a horizon behind the brand, so startup reads as a 3D room. */
 .boot-atmos-grid {
-  inset: -44px;
+  inset: auto -30% -14% -30%;
+  height: 74%;
+  transform-origin: 50% 100%;
   background-image:
-    linear-gradient(rgba(148, 163, 184, 0.06) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(148, 163, 184, 0.06) 1px, transparent 1px);
-  background-size: 52px 52px;
-  -webkit-mask-image: radial-gradient(ellipse 52% 46% at 50% 48%, #000 12%, transparent 78%);
-  mask-image: radial-gradient(ellipse 52% 46% at 50% 48%, #000 12%, transparent 78%);
+    linear-gradient(rgba(var(--accent-rgb), 0.2) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(var(--accent-rgb), 0.2) 1px, transparent 1px);
+  background-size: 58px 58px;
+  -webkit-mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.95) 0%, rgba(0, 0, 0, 0.45) 42%, transparent 92%);
+  mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.95) 0%, rgba(0, 0, 0, 0.45) 42%, transparent 92%);
   animation: boot-grid-drift 9s ease-in-out infinite alternate;
 }
 
 @keyframes boot-grid-drift {
-  from { transform: translate3d(-14px, -8px, 0) scale(1.02); }
-  to { transform: translate3d(16px, 10px, 0) scale(1.06); }
+  from { transform: perspective(820px) rotateX(74deg) translate3d(0, -12px, 0); }
+  to { transform: perspective(820px) rotateX(74deg) translate3d(0, 16px, 0); }
 }
 
 .boot-brand,
@@ -3124,8 +3128,27 @@ button:disabled {
   background: radial-gradient(circle, rgba(var(--accent-rgb), 0.2), transparent 65%);
 }
 
+/* 3D floor for the greeting: a perspective grid plane under the card. */
+.intro-floor {
+  position: absolute;
+  left: -25%;
+  right: -25%;
+  bottom: -8%;
+  height: 64%;
+  pointer-events: none;
+  transform-origin: 50% 100%;
+  transform: perspective(900px) rotateX(75deg);
+  background-image:
+    linear-gradient(rgba(var(--accent-rgb), 0.26) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(var(--accent-rgb), 0.26) 1px, transparent 1px);
+  background-size: 56px 56px;
+  -webkit-mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.95) 0%, rgba(0, 0, 0, 0.4) 46%, transparent 92%);
+  mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.95) 0%, rgba(0, 0, 0, 0.4) 46%, transparent 92%);
+}
+
 .intro-card {
   position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   gap: 18px;
@@ -3477,8 +3500,11 @@ button:disabled {
 
 /* ---------- Motion & spatial depth ---------- */
 
-/* SpatialStage: perspective stage with a decorative parallax backdrop.
-   z-index contract: backdrop 0, content 1, stage isolated; overlays live outside. */
+/* SpatialStage: a perspective room behind the workspace.
+   Stacking contract: backdrop 0, content 1, stage isolated; overlays live outside.
+   The room is one rotor (leaning with the pointer) holding four depth planes:
+   aura (-320px), beams (-180px), floor grid (-70px, laid flat with rotateX) and
+   glass shards (+36px). Only the backdrop is 3D; the content above it is flat. */
 .spatial-stage {
   position: relative;
   display: flex;
@@ -3498,31 +3524,86 @@ button:disabled {
   border-radius: inherit;
 }
 
+.spatial-rotor {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+}
+
 .spatial-layer {
   position: absolute;
-  inset: -56px;
+  left: -24%;
+  right: -24%;
+  top: -24%;
+  bottom: -24%;
   pointer-events: none;
 }
 
 .spatial-layer-aura {
   background:
-    radial-gradient(620px 420px at 80% 6%, rgba(var(--accent-rgb), 0.11), transparent 70%),
-    radial-gradient(560px 460px at 14% 96%, rgba(99, 102, 241, 0.14), transparent 72%);
-}
-
-.spatial-layer-grid {
-  background-image:
-    linear-gradient(rgba(148, 163, 184, 0.06) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(148, 163, 184, 0.06) 1px, transparent 1px);
-  background-size: 56px 56px;
-  -webkit-mask-image: radial-gradient(ellipse 78% 72% at 72% 38%, #000 0%, transparent 76%);
-  mask-image: radial-gradient(ellipse 78% 72% at 72% 38%, #000 0%, transparent 76%);
+    radial-gradient(46% 40% at 78% 10%, rgba(var(--accent-rgb), 0.2), transparent 70%),
+    radial-gradient(44% 42% at 12% 92%, rgba(var(--accent-2-rgb), 0.17), transparent 72%);
 }
 
 .spatial-layer-beams {
   background:
-    linear-gradient(112deg, transparent 36%, rgba(var(--accent-rgb), 0.07) 44%, transparent 52%),
-    linear-gradient(112deg, transparent 60%, rgba(129, 140, 248, 0.06) 66%, transparent 73%);
+    linear-gradient(112deg, transparent 34%, rgba(var(--accent-rgb), 0.1) 42%, transparent 50%),
+    linear-gradient(112deg, transparent 58%, rgba(255, 255, 255, 0.055) 64%, transparent 71%),
+    linear-gradient(112deg, transparent 70%, rgba(var(--accent-2-rgb), 0.09) 76%, transparent 82%);
+  -webkit-mask-image: radial-gradient(ellipse 80% 80% at 50% 40%, #000 20%, transparent 84%);
+  mask-image: radial-gradient(ellipse 80% 80% at 50% 40%, #000 20%, transparent 84%);
+}
+
+/* The floor: a grid plane hinged at the bottom edge and laid flat (rotateX is
+   applied in SpatialStage's style so it composes with the pointer parallax). */
+.spatial-layer-grid {
+  top: auto;
+  left: -32%;
+  right: -32%;
+  bottom: -30%;
+  height: 96%;
+  transform-origin: 50% 100%;
+  background-image:
+    linear-gradient(rgba(var(--accent-rgb), 0.2) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(var(--accent-rgb), 0.2) 1px, transparent 1px);
+  background-size: 64px 64px;
+  -webkit-mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.95) 0%, rgba(0, 0, 0, 0.5) 40%, transparent 92%);
+  mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.95) 0%, rgba(0, 0, 0, 0.5) 40%, transparent 92%);
+}
+
+/* Glass shards drifting closest to the viewer. */
+.spatial-layer-shards {
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+}
+
+.spatial-shard {
+  position: absolute;
+  display: block;
+  width: 56px;
+  height: 56px;
+  border-radius: 15px;
+  border: 1px solid var(--glass-border);
+  background: linear-gradient(150deg, rgba(255, 255, 255, 0.18), rgba(var(--accent-rgb), 0.06) 52%, transparent);
+  box-shadow:
+    inset 0 1px 0 var(--spec-top),
+    inset 1px 0 0 var(--spec-left),
+    0 20px 44px -24px rgba(0, 0, 0, 0.6);
+  opacity: 0.72;
+  animation: shard-drift 11s ease-in-out infinite alternate;
+}
+
+.spatial-shard-1 { left: 7%; top: 12%; width: 66px; height: 66px; animation-duration: 13s; }
+.spatial-shard-2 { right: 9%; top: 9%; width: 42px; height: 42px; border-radius: 12px; animation-duration: 9.5s; animation-delay: -3s; }
+.spatial-shard-3 { right: 21%; bottom: 25%; width: 84px; height: 50px; border-radius: 16px; animation-duration: 12s; animation-delay: -6s; }
+.spatial-shard-4 { left: 15%; bottom: 19%; width: 32px; height: 32px; border-radius: 99px; animation-duration: 8.5s; animation-delay: -1.5s; }
+.spatial-shard-5 { right: 6%; bottom: 7%; width: 50px; height: 50px; animation-duration: 14s; animation-delay: -8s; }
+
+@keyframes shard-drift {
+  from { transform: translate3d(0, -10px, 0) rotate(-7deg); }
+  to { transform: translate3d(0, 12px, 0) rotate(8deg); }
 }
 
 .spatial-content {
@@ -3541,32 +3622,72 @@ button:disabled {
   flex-direction: initial;
 }
 
-/* The canvas pane becomes translucent so the depth layers read through it;
+/* The canvas pane stays translucent so the depth planes read through it;
    the editor column keeps its own solid surface for form legibility. */
 .spatial-stage .canvas-slot {
   background:
-    radial-gradient(700px 360px at 60% 0%, rgba(99, 102, 241, 0.08), transparent 65%),
-    rgba(8, 11, 18, 0.66);
+    radial-gradient(700px 360px at 60% 0%, rgba(var(--accent-2-rgb), 0.09), transparent 65%),
+    rgba(8, 11, 18, 0.62);
 }
 
-/* TiltCard3D: the wrapper owns the rotateX/rotateY/scale animation. */
+/* TiltCard3D: the wrapper owns rotateX / rotateY / translateZ / scale.
+   Its overlays (shadow, sheen, glare, edge light) are absolutely positioned,
+   animate opacity only, and are clipped to the card radius. */
 .tilt-card {
   position: relative;
   border-radius: 12px;
 }
 
-.tilt-card:hover {
-  z-index: 2;
+.tilt-card.is-tilted {
+  z-index: 3;
+}
+
+/* Soft cast shadow under a lifted card; sits behind the card inside its own
+   stacking context (the lift sets z-index on .is-tilted). */
+.tilt-shadow {
+  position: absolute;
+  left: 7%;
+  right: 7%;
+  top: 18%;
+  bottom: -4%;
+  z-index: -1;
+  border-radius: inherit;
+  background: rgba(2, 6, 16, 0.62);
+  filter: blur(24px);
+  pointer-events: none;
+  opacity: 0;
+}
+
+.tilt-glare,
+.tilt-sheen,
+.tilt-edge {
+  position: absolute;
+  pointer-events: none;
+  border-radius: inherit;
+  opacity: 0;
 }
 
 .tilt-glare {
-  position: absolute;
   inset: 0;
   z-index: 3;
-  border-radius: inherit;
-  pointer-events: none;
-  opacity: 0;
   mix-blend-mode: screen;
+}
+
+/* Specular band that slides across the face as the pointer moves. */
+.tilt-sheen {
+  inset: 0;
+  z-index: 3;
+  mix-blend-mode: screen;
+}
+
+/* Thin accent rim light that switches on with the lift. */
+.tilt-edge {
+  inset: -1px;
+  z-index: 4;
+  border: 1px solid rgba(var(--accent-rgb), 0.55);
+  box-shadow:
+    0 0 0 1px rgba(var(--accent-rgb), 0.16),
+    0 0 26px -6px rgba(var(--accent-rgb), 0.6);
 }
 
 .tilt-card-view {
@@ -3592,6 +3713,11 @@ button:disabled {
 
 .tilt-card-score > .score-card {
   width: 100%;
+}
+
+/* Accordion header wrapper: the header tilts (when closed), the body never does. */
+.accordion-tilt {
+  border-radius: 10px;
 }
 
 /* Editor ↔ preview sync: the accordion being worked on. */
@@ -5787,5 +5913,212 @@ html[data-theme="light"] .accent-key-ring {
   .pane-motion {
     transform: none !important;
     opacity: 1 !important;
+  }
+}
+
+
+/* ============================================================================
+   DEPTH DECK — 3D stage, floating sheet, tactile controls
+   ----------------------------------------------------------------------------
+   Everything here supports the 3D system defined in
+   src/lib/motion/motion-tokens.ts (DEPTH, TILT, SPATIAL, DETENTS). The rules
+   only dress surfaces that Framer Motion already transforms: at rest every
+   element is flat and crisp; shadows, sheens and floors are decorative and
+   never receive pointer events. Print and reduced motion flatten it all.
+   ========================================================================== */
+
+/* ---------- Canvas: 3D stage floor under the floating sheet ---------- */
+
+.canvas-stage {
+  position: relative;
+}
+
+.canvas-depth {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  border-radius: inherit;
+}
+
+.canvas-depth-aura {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(62% 46% at 50% 0%, rgba(var(--accent-rgb), 0.12), transparent 70%),
+    radial-gradient(50% 40% at 86% 88%, rgba(var(--accent-2-rgb), 0.12), transparent 72%);
+}
+
+/* A grid plane laid flat under the sheet: the sheet floats above this floor. */
+.canvas-depth-floor {
+  position: absolute;
+  left: -22%;
+  right: -22%;
+  bottom: -10%;
+  height: 58%;
+  transform-origin: 50% 100%;
+  transform: perspective(820px) rotateX(73deg);
+  background-image:
+    linear-gradient(rgba(var(--accent-rgb), 0.22) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(var(--accent-rgb), 0.22) 1px, transparent 1px);
+  background-size: 46px 46px;
+  -webkit-mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.95) 0%, rgba(0, 0, 0, 0.4) 44%, transparent 90%);
+  mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.95) 0%, rgba(0, 0, 0, 0.4) 44%, transparent 90%);
+  opacity: 0.75;
+}
+
+.canvas-stage-inner {
+  position: relative;
+  z-index: 1;
+}
+
+/* The sheet rides on a cast shadow (plinth) instead of sitting on the floor.
+   ::before lives inside .sheet-scale's own stacking context, behind the sheet. */
+.sheet-scale {
+  isolation: isolate;
+}
+
+.sheet-scale::before {
+  content: "";
+  position: absolute;
+  inset: 6% 4% 2% 4%;
+  z-index: -1;
+  border-radius: 12px;
+  background: rgba(2, 6, 16, 0.62);
+  box-shadow: 0 46px 110px -60px rgba(var(--accent-rgb), 0.55);
+  filter: blur(30px);
+  transform: translateY(26px);
+  pointer-events: none;
+}
+
+/* ---------- Telemetry: split-flap read-outs ---------- */
+
+.flip-value {
+  display: inline-grid;
+  perspective: 520px;
+}
+
+.flip-value-item {
+  grid-area: 1 / 1;
+  display: inline-block;
+  white-space: nowrap;
+  transform-origin: 50% 50%;
+  backface-visibility: hidden;
+}
+
+/* ---------- Brand: the mark leans in 3D on hover ---------- */
+
+.brand {
+  perspective: 520px;
+}
+
+.brand-mark {
+  transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+  transform-origin: 50% 50%;
+}
+
+.brand:hover .brand-mark {
+  transform: rotateY(26deg) rotateX(-8deg) translateZ(8px);
+}
+
+.brand:active .brand-mark {
+  transform: rotateY(14deg) scale(0.93);
+}
+
+/* ---------- Light theme: quiet ink shadows, lighter glare ---------- */
+
+html[data-theme="light"] .canvas-depth-floor { opacity: 0.62; }
+
+html[data-theme="light"] .canvas-depth-aura {
+  background:
+    radial-gradient(62% 46% at 50% 0%, rgba(var(--accent-rgb), 0.1), transparent 70%),
+    radial-gradient(50% 40% at 86% 88%, rgba(var(--accent-2-rgb), 0.09), transparent 72%);
+}
+
+html[data-theme="light"] .sheet-scale::before {
+  background: rgba(15, 23, 42, 0.3);
+  box-shadow: 0 40px 90px -56px rgba(var(--accent-rgb), 0.4);
+}
+
+html[data-theme="light"] .tilt-shadow {
+  background: rgba(15, 23, 42, 0.3);
+}
+
+html[data-theme="light"] .tilt-sheen { mix-blend-mode: soft-light; }
+
+html[data-theme="light"] .spatial-layer-beams {
+  background:
+    linear-gradient(112deg, transparent 34%, rgba(var(--accent-rgb), 0.08) 42%, transparent 50%),
+    linear-gradient(112deg, transparent 70%, rgba(var(--accent-2-rgb), 0.07) 76%, transparent 82%);
+}
+
+html[data-theme="light"] .spatial-layer-grid {
+  background-image:
+    linear-gradient(rgba(var(--accent-rgb), 0.22) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(var(--accent-rgb), 0.22) 1px, transparent 1px);
+}
+
+html[data-theme="light"] .spatial-shard {
+  background: linear-gradient(150deg, rgba(255, 255, 255, 0.7), rgba(var(--accent-rgb), 0.07) 52%, rgba(255, 255, 255, 0.2));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 18px 34px -22px rgba(15, 23, 42, 0.4);
+  opacity: 0.6;
+}
+
+html[data-theme="light"] .spatial-stage .canvas-slot {
+  background:
+    radial-gradient(700px 360px at 60% 0%, rgba(var(--accent-2-rgb), 0.07), transparent 65%),
+    rgba(233, 238, 246, 0.5);
+}
+
+/* Boot curtain stays flat-ish in Light: the floor grid uses a deep ink tint. */
+html[data-theme="light"] .boot-atmos-grid {
+  background-image:
+    linear-gradient(rgba(var(--accent-rgb), 0.22) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(var(--accent-rgb), 0.22) 1px, transparent 1px);
+}
+
+/* ---------- Phones: shards would crowd the single pane ---------- */
+
+@media (max-width: 720px) {
+  .spatial-layer-shards { display: none; }
+  .canvas-depth-floor { height: 46%; opacity: 0.6; }
+}
+
+/* ---------- Reduced motion: keep the depth static ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .brand:hover .brand-mark,
+  .brand:active .brand-mark {
+    transform: none;
+  }
+
+  .spatial-shard,
+  .boot-atmos-grid {
+    animation: none !important;
+  }
+}
+
+/* ---------- Print: no depth in the printed CV ---------- */
+
+@media print {
+  .canvas-depth,
+  .tilt-shadow,
+  .tilt-glare,
+  .tilt-sheen,
+  .tilt-edge {
+    display: none !important;
+  }
+
+  .sheet-scale::before {
+    display: none !important;
+  }
+
+  .tilt-card,
+  .spatial-rotor,
+  .spatial-layer {
+    transform: none !important;
   }
 }

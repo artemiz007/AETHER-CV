@@ -20,33 +20,42 @@ const VIEW_ORDER: ViewMode[] = ["editorial", "chronicle", "matrix", "spotlight",
 const ACTIVE_SELECTOR = '[data-active="true"]';
 
 /**
- * Template switch: the outgoing layout tips away from the hinge while the
- * incoming one swings in from the opposite side (rotateY + depth + opacity).
+ * Template switch: a page turn in 3D. The outgoing layout swings away around
+ * the hinge on one side while the incoming one swings in from the opposite
+ * side, starting further back in Z (rotateY + translateZ + scale + opacity),
+ * so the sheet reads as a page being flipped over rather than a slide.
  * Framer's reducedMotion="user" strips the 3D transforms and leaves a clean
  * crossfade; at rest the frame carries no transform at all, so the paper stays
  * pixel-crisp.
  */
+const FRAME_PERSPECTIVE = TILT.perspective;
 const frameVariants: Variants = {
   enter: (direction: number) => ({
     opacity: 0,
-    rotateY: direction * 26,
-    y: 12,
-    scale: 0.965,
+    rotateY: direction * 38,
+    z: -90,
+    y: 16,
+    scale: 0.93,
+    transformPerspective: FRAME_PERSPECTIVE,
     transition: { duration: DURATIONS.slow, ease: EASINGS.out },
   }),
   center: {
     opacity: 1,
     rotateY: 0,
+    z: 0,
     y: 0,
     scale: 1,
+    transformPerspective: FRAME_PERSPECTIVE,
     transition: { duration: DURATIONS.slow, ease: EASINGS.out },
   },
   exit: (direction: number) => ({
     opacity: 0,
-    rotateY: direction * -18,
-    y: -8,
-    scale: 0.98,
-    transition: { duration: 0.18, ease: EASINGS.in },
+    rotateY: direction * -28,
+    z: -70,
+    y: -10,
+    scale: 0.96,
+    transformPerspective: FRAME_PERSPECTIVE,
+    transition: { duration: 0.2, ease: EASINGS.in },
   }),
 };
 

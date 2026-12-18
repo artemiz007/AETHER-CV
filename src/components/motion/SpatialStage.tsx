@@ -61,18 +61,22 @@ export function usePointerParallax() {
 }
 
 /**
- * SpatialStage — a perspective stage with a decorative, multi-layer parallax
- * backdrop (ambient aura, blueprint grid, light beams) behind its content.
+ * SpatialStage — a perspective room behind its content.
  *
  * Stacking contract:
- *   .spatial-stage   position: relative; isolation: isolate  (own stacking context)
- *     .spatial-backdrop  z-index: 0, pointer-events: none, aria-hidden
- *     .spatial-content   z-index: 1, position: relative
- * Modals, toasts and the intro live outside this stage and keep their own
- * fixed z-index layers, so nothing here can ever cover a dialog or a field.
+ *   .spatial-stage      position: relative; isolation: isolate  (own stacking context)
+ *     .spatial-backdrop   z-index: 0, pointer-events: none, aria-hidden
+ *       .spatial-rotor      one shared vanishing point; leans with the pointer
+ *         .spatial-layer-aura     glowing light planes (far, z = -320px)
+ *         .spatial-layer-beams    diagonal light shafts (z = -180px)
+ *         .spatial-layer-grid     a floor grid laid flat in the room (z = -70px)
+ *         .spatial-layer-shards   small glass planes floating in front of the grid (z = +36px)
+ *     .spatial-content    z-index: 1, position: relative
  *
- * The content is rendered flat on top; only the backdrop layers move a few
- * pixels with the pointer, so text and the resume sheet never blur or shift.
+ * Only the backdrop is part of the 3D room: the rotors/layers are decorative
+ * and the content stays flat on top, so text, the resume sheet and form
+ * fields are never resampled, and fixed overlays outside the stage keep
+ * their own layers. Reduced motion leaves every layer at rest.
  */
 export function SpatialStage({
   children,
@@ -87,22 +91,54 @@ export function SpatialStage({
   perspective?: number;
 }) {
   const { x, y } = usePointerParallax();
-  const { aura, beams, grid } = SPATIAL.depth;
+  const { aura, beams, grid, shards } = SPATIAL.depth;
+  const { rotor, layerZ, spring } = SPATIAL;
 
-  // Far layers drift with the pointer; the grid drifts against it for depth.
+  // The whole room leans a couple of degrees: pointer right → the far wall
+  // swings left; pointer down → the floor tips up toward the viewer.
+  const rotorY = useSpring(useTransform(x, [-1, 1], [-rotor.y, rotor.y]), spring);
+  const rotorX = useSpring(useTransform(y, [-1, 1], [rotor.x, -rotor.x]), spring);
+
+  // Far planes drift with the pointer; the grid drifts against it; the shards
+  // (closest to the viewer) travel furthest, which sells the depth ordering.
   const auraX = useTransform(x, [-1, 1], [-aura, aura]);
   const auraY = useTransform(y, [-1, 1], [-aura, aura]);
   const beamX = useTransform(x, [-1, 1], [-beams, beams]);
   const beamY = useTransform(y, [-1, 1], [-beams * 0.6, beams * 0.6]);
   const gridX = useTransform(x, [-1, 1], [grid, -grid]);
   const gridY = useTransform(y, [-1, 1], [grid * 0.7, -grid * 0.7]);
+  const shardX = useTransform(x, [-1, 1], [-shards, shards]);
+  const shardY = useTransform(y, [-1, 1], [-shards * 0.8, shards * 0.8]);
 
   return (
     <div className={cn("spatial-stage", className)}>
       <div className="spatial-backdrop" style={{ perspective }} aria-hidden="true">
-        <motion.div className="spatial-layer spatial-layer-aura" style={{ x: auraX, y: auraY }} />
-        <motion.div className="spatial-layer spatial-layer-grid" style={{ x: gridX, y: gridY }} />
-        <motion.div className="spatial-layer spatial-layer-beams" style={{ x: beamX, y: beamY }} />
+        <motion.div className="spatial-rotor" style={{ rotateX: rotorX, rotateY: rotorY }}>
+          <motion.div
+            className="spatial-layer spatial-layer-aura"
+            style={{ x: auraX, y: auraY, z: layerZ.aura }}
+          />
+          <motion.div
+            className="spatial-layer spatial-layer-beams"
+            style={{ x: beamX, y: beamY, z: layerZ.beams }}
+          />
+          {/* rotateX lays the grid flat in the room; it is composed with the pointer
+              parallax in the same transform by Framer (translate → rotate). */}
+          <motion.div
+            className="spatial-layer spatial-layer-grid"
+            style={{ x: gridX, y: gridY, z: layerZ.grid, rotateX: 74 }}
+          />
+          <motion.div
+            className="spatial-layer spatial-layer-shards"
+            style={{ x: shardX, y: shardY, z: layerZ.shards }}
+          >
+            <span className="spatial-shard spatial-shard-1" />
+            <span className="spatial-shard spatial-shard-2" />
+            <span className="spatial-shard spatial-shard-3" />
+            <span className="spatial-shard spatial-shard-4" />
+            <span className="spatial-shard spatial-shard-5" />
+          </motion.div>
+        </motion.div>
       </div>
       <div className={cn("spatial-content", contentClassName)}>{children}</div>
     </div>

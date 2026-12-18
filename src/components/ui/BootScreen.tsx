@@ -3,7 +3,7 @@
 import { motion, type Variants } from "framer-motion";
 import { Check } from "lucide-react";
 import { BrandMark } from "./BrandMark";
-import { DURATIONS, EASINGS, SPRINGS } from "@/lib/motion/motion-tokens";
+import { DEPTH, DURATIONS, EASINGS, SPRINGS } from "@/lib/motion/motion-tokens";
 import { BOOT_BAR_DELAY_S, BOOT_BAR_FILL_S } from "@/lib/boot-timing";
 
 /**
@@ -35,14 +35,34 @@ const rootVariants: Variants = {
   animate: { transition: { staggerChildren: BOOT_STAGGER, delayChildren: BOOT_DELAY } },
   exit: {
     opacity: 0,
-    scale: 1.012,
+    scale: 1.03,
+    y: -14,
     transition: { duration: DURATIONS.exit, ease: EASINGS.in, staggerChildren: 0.015 },
   },
 };
 
+/**
+ * Boot 3D: the steps sit on a runway tilted away from the viewer and flip up
+ * onto it one by one, while the brand mark drops in from behind the plane.
+ * transformPerspective is part of the transform, so no wrapper is needed.
+ */
 const stepVariants: Variants = {
-  initial: { opacity: 0, y: 10 },
-  animate: { opacity: 1, y: 0, transition: SPRINGS.gentle },
+  initial: {
+    opacity: 0,
+    y: 16,
+    rotateX: 36,
+    z: -28,
+    transformPerspective: DEPTH.perspective.boot,
+    transformOrigin: "50% 100%",
+  },
+  animate: {
+    opacity: 1,
+    y: 0,
+    rotateX: 0,
+    z: 0,
+    transformPerspective: DEPTH.perspective.boot,
+    transition: { ...SPRINGS.gentle, opacity: { duration: DURATIONS.base, ease: EASINGS.out } },
+  },
   exit: { opacity: 0, y: -5, transition: { duration: DURATIONS.instant, ease: EASINGS.in } },
 };
 
@@ -54,8 +74,24 @@ const listVariants: Variants = {
 };
 
 const markVariants: Variants = {
-  initial: { opacity: 0, y: 12, scale: 0.94 },
-  animate: { opacity: 1, y: 0, scale: 1, transition: SPRINGS.studio },
+  initial: {
+    opacity: 0,
+    y: 20,
+    rotateX: -34,
+    scale: 0.9,
+    z: -90,
+    transformPerspective: DEPTH.perspective.boot,
+    transformOrigin: "50% 100%",
+  },
+  animate: {
+    opacity: 1,
+    y: 0,
+    rotateX: 0,
+    scale: 1,
+    z: 0,
+    transformPerspective: DEPTH.perspective.boot,
+    transition: { ...SPRINGS.studio, opacity: { duration: DURATIONS.base, ease: EASINGS.out } },
+  },
   exit: { opacity: 0, y: -5, transition: { duration: DURATIONS.instant, ease: EASINGS.in } },
 };
 

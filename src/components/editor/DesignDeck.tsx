@@ -263,7 +263,7 @@ export function DesignDeck() {
         {VIEW_OPTIONS.map((option) => {
           const active = design.template === option.id;
           return (
-            <TiltCard3D key={option.id} className="tilt-card-view" glare>
+            <TiltCard3D key={option.id} className="tilt-card-view" glare maxTilt={TILT.heroTiltDeg}>
               <button
                 type="button"
                 className={cn("view-card", active && "is-active")}

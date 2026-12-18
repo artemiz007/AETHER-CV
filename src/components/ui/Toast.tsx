@@ -2,7 +2,7 @@
 
 import { AnimatePresence, motion } from "framer-motion";
 import { AlertTriangle, CheckCircle2, Info, X } from "lucide-react";
-import { SPRINGS } from "@/lib/motion/motion-tokens";
+import { DEPTH, OVERLAY_3D, SPRINGS } from "@/lib/motion/motion-tokens";
 import type { ToastMessage } from "@/types/resume";
 
 export function Toast({
@@ -22,9 +22,10 @@ export function Toast({
             layout
             className={`toast toast-${toast.tone}`}
             role={toast.tone === "error" ? "alert" : "status"}
-            initial={{ opacity: 0, y: 16, scale: 0.96 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 8, scale: 0.97 }}
+            style={{ transformPerspective: DEPTH.perspective.key, transformOrigin: "50% 100%" }}
+            initial={OVERLAY_3D.toast.initial}
+            animate={OVERLAY_3D.toast.animate}
+            exit={OVERLAY_3D.toast.exit}
             transition={SPRINGS.studio}
           >
             <Icon size={17} className="toast-icon" aria-hidden="true" />

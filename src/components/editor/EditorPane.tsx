@@ -15,6 +15,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { StudioPanel, StudioTransition } from "@/components/motion/StudioTransition";
+import { TiltCard3D } from "@/components/motion/TiltCard3D";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { AtsPanel } from "@/components/editor/AtsPanel";
 import { DesignDeck } from "@/components/editor/DesignDeck";
@@ -27,7 +28,7 @@ import { SkillsForm } from "@/components/editor/SkillsForm";
 import { SummaryForm } from "@/components/editor/SummaryForm";
 import type { DeleteRequest } from "@/components/editor/deleteRequest";
 import { SECTION_META } from "@/lib/design";
-import { DURATIONS, DETENTS, EASINGS, SPRINGS } from "@/lib/motion/motion-tokens";
+import { DEPTH, DURATIONS, DETENTS, EASINGS, SPRINGS, TILT } from "@/lib/motion/motion-tokens";
 import { countWords, isSectionEmpty } from "@/lib/resumeDisplay";
 import { cn, truncate } from "@/lib/utils";
 import { useResumeStore } from "@/store/useResumeStore";
@@ -41,7 +42,7 @@ import type {
 } from "@/types/resume";
 
 const SPRING = SPRINGS.studio;
-const TAP = { scale: 0.96 };
+const TAP = DETENTS.press;
 
 type AccordionId = "identity" | SectionId;
 /**
@@ -257,6 +258,7 @@ export function EditorPane({
           aria-controls="editor-panel-content"
           tabIndex={activeTab === "content" ? 0 : -1}
           onClick={() => handleTabChange("content")}
+          whileHover={DETENTS.hoverSubtle}
           whileTap={TAP}
           transition={DETENTS.transition}
         >
@@ -281,6 +283,7 @@ export function EditorPane({
           aria-controls="editor-panel-style"
           tabIndex={activeTab === "style" ? 0 : -1}
           onClick={() => handleTabChange("style")}
+          whileHover={DETENTS.hoverSubtle}
           whileTap={TAP}
           transition={DETENTS.transition}
         >
@@ -305,6 +308,7 @@ export function EditorPane({
           aria-controls="editor-panel-ats"
           tabIndex={activeTab === "ats" ? 0 : -1}
           onClick={() => handleTabChange("ats")}
+          whileHover={DETENTS.hoverSubtle}
           whileTap={TAP}
           transition={DETENTS.transition}
         >
@@ -403,6 +407,16 @@ export function EditorPane({
                       if (open && !isIdentity && activeSection !== id) onActiveSectionChange(id);
                     }}
                   >
+                    {/* 3D tilt lives on the header only (it holds no inputs) and is switched
+                        off while the section is open, so form fields are never rotated. */}
+                    <TiltCard3D
+                      className="accordion-tilt"
+                      disabled={open}
+                      glare
+                      maxTilt={TILT.cardTiltDeg}
+                      lift={1.012}
+                      liftZ={6}
+                    >
                     <div className="accordion-head">
                       <button
                         type="button"
@@ -422,7 +436,8 @@ export function EditorPane({
                         </span>
                         <motion.span
                           className="accordion-chevron"
-                          animate={{ rotate: open ? 180 : 0 }}
+                          style={{ transformPerspective: 420 }}
+                          animate={{ rotateX: open ? 180 : 0 }}
                           transition={SPRINGS.detent}
                           aria-hidden="true"
                         >
@@ -482,6 +497,7 @@ export function EditorPane({
                         </div>
                       ) : null}
                     </div>
+                    </TiltCard3D>
 
                     <AnimatePresence initial={false}>
                       {open ? (
@@ -491,13 +507,15 @@ export function EditorPane({
                           role="region"
                           aria-labelledby={triggerId}
                           className="accordion-body"
-                          initial={{ height: 0, opacity: 0 }}
-                          animate={{ height: "auto", opacity: 1 }}
-                          exit={{ height: 0, opacity: 0 }}
+                          style={{ transformOrigin: "50% 0%", transformPerspective: DEPTH.perspective.card }}
+                          initial={{ height: 0, opacity: 0, rotateX: -12 }}
+                          animate={{ height: "auto", opacity: 1, rotateX: 0 }}
+                          exit={{ height: 0, opacity: 0, rotateX: -8 }}
                           transition={{
-                            // A soft spring fold (tokens: SPRINGS.reveal) instead of a hard stop,
-                            // with the content fading in just ahead of the height settling.
+                            // The body unfolds from its top edge on the soft `reveal` spring while
+                            // the height settles, so sections open like a hinged glass leaf.
                             height: SPRINGS.reveal,
+                            rotateX: SPRINGS.reveal,
                             opacity: { duration: DURATIONS.quick - 0.04, ease: EASINGS.out },
                           }}
                         >

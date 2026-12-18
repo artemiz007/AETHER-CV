@@ -3,6 +3,7 @@
 import { useMemo, useRef, useState, type ChangeEvent } from "react";
 import { motion } from "framer-motion";
 import { Download, Info, LoaderCircle, Printer, Upload } from "lucide-react";
+import { FlipNumber } from "@/components/motion/FlipNumber";
 import { BrandMark } from "@/components/ui/BrandMark";
 import { HandSwitch } from "@/components/ui/HandSwitch";
 import { InstallAppButton } from "@/components/ui/InstallAppButton";
@@ -256,29 +257,38 @@ export function TopBar({
       <div className="telemetry" role="group" aria-label="Resume telemetry">
         <div className="telemetry-item telemetry-secondary" title="Words in the resume document">
           <span className="telemetry-label">Words</span>
-          <span className="telemetry-value">{formatCount(wordCount)}</span>
+          <span className="telemetry-value">
+            <FlipNumber value={formatCount(wordCount)} />
+          </span>
         </div>
         <div className="telemetry-item telemetry-secondary telemetry-completion" title="Share of essential resume fields completed">
           <span className="telemetry-label">Complete</span>
-          <span className="telemetry-value">{completion}%</span>
+          <span className="telemetry-value">
+            <FlipNumber value={`${completion}%`} />
+          </span>
           <span className="telemetry-bar" aria-hidden="true">
             <span className="telemetry-bar-fill" style={{ width: `${completion}%` }} />
           </span>
         </div>
-        <button
+        <motion.button
           type="button"
           className="telemetry-item telemetry-trigger"
           onClick={onOpenAts}
           title="Open the ATS analyzer"
           aria-label={`ATS readability ${report.readability} out of 100. Open ATS analyzer.`}
+          whileHover={DETENTS.hoverSubtle}
+          whileTap={DETENTS.press}
+          transition={SPRINGS.detent}
         >
           <span
             className={`telemetry-dot${report.readabilityBand === "Dense" ? " is-warn" : ""}`}
             aria-hidden="true"
           />
           <span className="telemetry-label">ATS read</span>
-          <span className="telemetry-value">{report.readability}</span>
-        </button>
+          <span className="telemetry-value">
+            <FlipNumber value={report.readability} />
+          </span>
+        </motion.button>
       </div>
 
       <HandSwitch side={editorSide} onChange={onEditorSideChange} />
