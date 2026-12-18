@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, type ReactNode } from "react";
-import { motion, useMotionValue, useReducedMotion, useSpring, useTransform } from "framer-motion";
+import { motion, useMotionValue, useSpring, useTransform } from "framer-motion";
+import { useAppReducedMotion } from "@/components/motion/MotionProvider";
 import { SPATIAL } from "@/lib/motion/motion-tokens";
 import { cn } from "@/lib/utils";
 
@@ -11,7 +12,8 @@ import { cn } from "@/lib/utils";
  * Listeners are attached only inside the effect, so SSR output is static.
  */
 export function usePointerParallax() {
-  const reduceMotion = useReducedMotion();
+  // OS reduce, the Motion switch or a low-end device all park the backdrop at rest.
+  const reduceMotion = useAppReducedMotion();
   const targetX = useMotionValue(0);
   const targetY = useMotionValue(0);
   const x = useSpring(targetX, SPATIAL.spring);

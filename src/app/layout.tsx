@@ -8,13 +8,19 @@ import "./resume.css";
 const basePath = (process.env.NEXT_PUBLIC_BASE_PATH || "").replace(/\/$/, "");
 
 /**
- * Runs before first paint so a visitor who picked Black or a non-default
- * accent never sees a frame of the Light/Sky defaults. Reads only the theme and
- * accent words from the persisted Zustand store (localStorage key
- * "aether-cv-v1") and ignores anything unexpected — the store re-validates the
- * values again on hydration.
+ * Runs before first paint so a visitor who picked Black, a non-default accent
+ * or Reduced motion never sees a frame of the defaults. Reads only those three
+ * words from the persisted Zustand store (localStorage key "aether-cv-v1") and
+ * ignores anything unexpected — the store re-validates on hydration.
+ *
+ * data-motion="reduce" is set for: the OS prefers-reduced-motion setting, an
+ * explicit "reduced" choice, or "auto" on a low-end device (≤2 cores, ≤2 GB RAM,
+ * Save-Data, or ≤4 of both) — the same rule as resolveReducedMotion() in
+ * src/lib/motion/motionPref.ts. Only "reduce" is written, so the CSS block is
+ * keyed on html[data-motion="reduce"]; ResumeStudio writes "full"/"reduce"
+ * after mount as the source of truth.
  */
-const themeBootScript = `(function(){try{var raw=localStorage.getItem(${JSON.stringify(STORE_STORAGE_KEY)});if(!raw)return;var s=JSON.parse(raw).state||{};if(s.themeMode==="black"){document.documentElement.dataset.theme="black";}if(/^(violet|emerald|amber|rose)$/.test(s.appAccent)){document.documentElement.dataset.accent=s.appAccent;}}catch(e){}})();`;
+const themeBootScript = `(function(){try{var s={};var raw=localStorage.getItem(${JSON.stringify(STORE_STORAGE_KEY)});if(raw){s=JSON.parse(raw).state||{};if(s.themeMode==="black"){document.documentElement.dataset.theme="black";}if(/^(violet|emerald|amber|rose)$/.test(s.appAccent)){document.documentElement.dataset.accent=s.appAccent;}}var pref=s.motionPref==="full"||s.motionPref==="reduced"?s.motionPref:"auto";var reduce=false;try{if(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches)reduce=true;}catch(e){}if(!reduce){if(pref==="reduced"){reduce=true;}else if(pref==="auto"){var n=window.navigator||{};var c=n.connection||{};var cores=n.hardwareConcurrency||0;var mem=n.deviceMemory||0;if(c.saveData||(cores>0&&cores<=2)||(mem>0&&mem<=2)||(cores>0&&mem>0&&cores<=4&&mem<=4)){reduce=true;}}}if(reduce){document.documentElement.dataset.motion="reduce";}}catch(e){}})();`;
 
 const display = Space_Grotesk({
   subsets: ["latin"],

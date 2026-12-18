@@ -5,10 +5,10 @@ import {
   motion,
   useMotionTemplate,
   useMotionValue,
-  useReducedMotion,
   useSpring,
   useTransform,
 } from "framer-motion";
+import { useAppReducedMotion } from "@/components/motion/MotionProvider";
 import { DEPTH, TILT } from "@/lib/motion/motion-tokens";
 import { clamp, cn } from "@/lib/utils";
 
@@ -57,7 +57,8 @@ export function TiltCard3D({
   disabled?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const reduceMotion = useReducedMotion();
+  // OS reduce, the Motion switch or a low-end device all switch the tilt off.
+  const reduceMotion = useAppReducedMotion();
   const [finePointer, setFinePointer] = useState(false);
   const [hovered, setHovered] = useState(false);
 

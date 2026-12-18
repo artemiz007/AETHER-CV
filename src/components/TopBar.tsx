@@ -8,6 +8,7 @@ import { BrandMark } from "@/components/ui/BrandMark";
 import { HandSwitch } from "@/components/ui/HandSwitch";
 import { InstallAppButton } from "@/components/ui/InstallAppButton";
 import { AccentSwitch } from "@/components/ui/AccentSwitch";
+import { MotionSwitch } from "@/components/ui/MotionSwitch";
 import { ThemeSwitch } from "@/components/ui/ThemeSwitch";
 import { APP_NAME, APP_VERSION, SCHEMA_VERSION } from "@/lib/design";
 import { createExportEnvelope, parseImportPayload, ResumeValidationError } from "@/lib/validation";
@@ -67,6 +68,9 @@ export function TopBar({
   onThemeModeChange,
   appAccent,
   onAppAccentChange,
+  motionReduced,
+  motionLocked,
+  onMotionReducedChange,
 }: {
   data: ResumeData;
   report: AtsReport;
@@ -86,6 +90,11 @@ export function TopBar({
   /** App accent colour (Sky / Violet / Emerald / Amber / Rose) for the chrome. */
   appAccent: AppAccentId;
   onAppAccentChange: (accent: AppAccentId) => void;
+  /** Motion effects: true when the app is running in Reduced motion (OS, switch or low-end auto). */
+  motionReduced: boolean;
+  /** True when the OS prefers reduced motion, so the Full key is locked off. */
+  motionLocked: boolean;
+  onMotionReducedChange: (reduced: boolean) => void;
 }) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [importing, setImporting] = useState(false);
@@ -296,6 +305,8 @@ export function TopBar({
       <ThemeSwitch mode={themeMode} onChange={onThemeModeChange} />
 
       <AccentSwitch accent={appAccent} onChange={onAppAccentChange} />
+
+      <MotionSwitch reduced={motionReduced} locked={motionLocked} onChange={onMotionReducedChange} />
 
       <div className="top-actions" role="group" aria-label="Resume file actions">
         <motion.button

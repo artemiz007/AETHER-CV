@@ -14,6 +14,11 @@ import {
   type AppAccentId,
   type AppThemeMode,
 } from "@/lib/appTheme";
+import {
+  DEFAULT_APP_MOTION_PREF,
+  parseAppMotionPref,
+  type AppMotionPref,
+} from "@/lib/motion/motionPref";
 import { SAMPLE_JOB_DESCRIPTION, createEmptyData, createSampleSnapshot } from "@/lib/sampleResume";
 import { parseSnapshot } from "@/lib/validation";
 import { clamp, makeId } from "@/lib/utils";
@@ -77,6 +82,12 @@ export interface ResumeState extends ResumeSnapshot {
   /** App accent for the chrome: sky (default) | violet | emerald | amber | rose. Local preference, not part of the resume snapshot. */
   appAccent: AppAccentId;
   setAppAccent: (accent: AppAccentId) => void;
+  /**
+   * Motion preference: "auto" (default: reduced on low-end devices or when the OS asks for it),
+   * "full" or "reduced" (explicit visitor choice). Local preference, never exported with the resume.
+   */
+  motionPref: AppMotionPref;
+  setMotionPref: (pref: AppMotionPref) => void;
 
   loadSample: () => void;
   clearAll: () => void;
@@ -110,6 +121,7 @@ export const useResumeStore = create<ResumeState>()(
       targetJD: bootSnapshot.targetJD,
       themeMode: DEFAULT_APP_THEME,
       appAccent: DEFAULT_APP_ACCENT,
+      motionPref: DEFAULT_APP_MOTION_PREF,
 
       setProfileField: (field, value) =>
         set((state) => {
@@ -412,6 +424,8 @@ export const useResumeStore = create<ResumeState>()(
 
       setAppAccent: (accent) => set({ appAccent: parseAppAccent(accent) }),
 
+      setMotionPref: (pref) => set({ motionPref: parseAppMotionPref(pref) }),
+
       loadSample: () =>
         set((state) => ({
           data: { ...createSampleSnapshot().data },
@@ -443,13 +457,18 @@ export const useResumeStore = create<ResumeState>()(
         targetJD: state.targetJD,
         themeMode: state.themeMode,
         appAccent: state.appAccent,
+        motionPref: state.motionPref,
       }),
       merge: (persisted, current) => {
         try {
           if (!persisted || typeof persisted !== "object" || !("data" in persisted)) {
             return current;
           }
-          const raw = persisted as Partial<ResumeSnapshot> & { themeMode?: unknown; appAccent?: unknown };
+          const raw = persisted as Partial<ResumeSnapshot> & {
+            themeMode?: unknown;
+            appAccent?: unknown;
+            motionPref?: unknown;
+          };
           const parsed = parseSnapshot({
             data: raw.data,
             design: raw.design,
@@ -462,6 +481,7 @@ export const useResumeStore = create<ResumeState>()(
             ...parsed,
             themeMode: parseAppTheme(raw.themeMode),
             appAccent: parseAppAccent(raw.appAccent),
+            motionPref: parseAppMotionPref(raw.motionPref),
           };
         } catch {
           // Corrupt or older local data: fall back to the in-memory sample.

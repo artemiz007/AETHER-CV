@@ -1,14 +1,18 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { MotionConfig, motion, useAnimationControls, useReducedMotion } from "framer-motion";
+import { MotionConfig, motion, useAnimationControls } from "framer-motion";
 import { Eye, PenLine } from "lucide-react";
 import { CanvasPane } from "@/components/canvas/CanvasPane";
 import { PrintResume } from "@/components/canvas/PrintResume";
 import { EditorPane, type EditorTab } from "@/components/editor/EditorPane";
 import { EnhanceModal } from "@/components/editor/EnhanceModal";
 import { ImportPreviewModal } from "@/components/editor/ImportPreviewModal";
-import { MotionProvider } from "@/components/motion/MotionProvider";
+import {
+  MotionProvider,
+  useAppReducedMotion,
+  useSystemReducedMotion,
+} from "@/components/motion/MotionProvider";
 import { SpatialStage } from "@/components/motion/SpatialStage";
 import { StudioTransition } from "@/components/motion/StudioTransition";
 import { TopBar } from "@/components/TopBar";
@@ -30,6 +34,13 @@ import { BOOT_HOLD_MS, BOOT_HYDRATE_FAILSAFE_MS } from "@/lib/boot-timing";
 import { readEditorSide, writeEditorSide, type EditorSide } from "@/lib/layoutPrefs";
 import { countWords, getAllBullets } from "@/lib/resumeDisplay";
 import type { ImportSource, ParsedResume } from "@/lib/resumeTextParser";
+import {
+  APP_MOTION_META,
+  isLowEndDevice,
+  readStoredMotionPref,
+  resolveReducedMotion,
+  systemPrefersReducedMotion,
+} from "@/lib/motion/motionPref";
 import { DURATIONS, EASINGS, SPATIAL, SPRINGS } from "@/lib/motion/motion-tokens";
 import { cn } from "@/lib/utils";
 import { useResumeStore } from "@/store/useResumeStore";
@@ -98,9 +109,14 @@ function Workspace() {
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const toastTimer = useRef<number | null>(null);
 
+  // Motion: OS reduce, the Motion switch (Full / Reduced) or the low-end device heuristic.
+  // `reduceMotion` drives the hand-switch flip here; MotionConfig in ResumeStudio uses the same flag.
+  const reduceMotion = useAppReducedMotion();
+  const motionLocked = useSystemReducedMotion();
+  const setMotionPref = useResumeStore((state) => state.setMotionPref);
+
   // Hand-switch mirror flip: the two pane wrappers are driven imperatively so the DOM (and with
   // it scroll position, focus and any open fields) is never remounted while the layout mirrors.
-  const reduceMotion = useReducedMotion();
   const editorPanes = useAnimationControls();
   const canvasPanes = useAnimationControls();
   const flipTimer = useRef<number | null>(null);
@@ -201,6 +217,17 @@ function Workspace() {
     [setAppAccent, notify],
   );
 
+  // Motion switch → pin an explicit choice ("reduced" or "full"); "auto" (the default) is never
+  // written back, so a visitor who never touches the switch keeps following OS + hardware detection.
+  const handleMotionReducedChange = useCallback(
+    (reduced: boolean) => {
+      setMotionPref(reduced ? "reduced" : "full");
+      const meta = APP_MOTION_META[reduced ? "reduced" : "full"];
+      notify(`${meta.label} motion on — ${meta.hint.charAt(0).toLowerCase()}${meta.hint.slice(1)}.`, "info");
+    },
+    [setMotionPref, notify],
+  );
+
   const handleOpenAts = useCallback(() => {
     setEditorTab("ats");
     setMobilePane("editor");
@@ -299,6 +326,9 @@ function Workspace() {
           onThemeModeChange={handleThemeModeChange}
           appAccent={appAccent}
           onAppAccentChange={handleAppAccentChange}
+          motionReduced={reduceMotion}
+          motionLocked={motionLocked}
+          onMotionReducedChange={handleMotionReducedChange}
         />
 
         <div className="mobile-switch" role="tablist" aria-label="Workspace pane">
@@ -426,6 +456,10 @@ export default function ResumeStudio() {
   const [settled, setSettled] = useState(false);
   const themeMode = useResumeStore((state) => state.themeMode);
   const appAccent = useResumeStore((state) => state.appAccent);
+  // One flag for the whole app: OS prefers-reduced-motion, the Motion switch (Full / Reduced) or
+  // the low-end device heuristic (auto mode). It drives MotionConfig below, the `data-motion`
+  // attribute used by the CSS-only animations, and the boot hold.
+  const reduceMotion = useAppReducedMotion();
 
   // Apply the app theme (light | black) and accent (sky | violet | emerald | amber | rose) to <html>
   // and keep the browser's theme-color in sync. The inline script in layout.tsx sets both attributes
@@ -441,13 +475,25 @@ export default function ResumeStudio() {
     document.documentElement.dataset.accent = appAccent;
   }, [appAccent]);
 
+  // Mirror the effective motion setting to <html data-motion="full|reduce">. The inline boot
+  // script in layout.tsx sets data-motion="reduce" before first paint for every reduced visitor,
+  // so the CSS-only drift/boot animations never start; this effect is the source of truth after.
+  useEffect(() => {
+    document.documentElement.dataset.motion = reduceMotion ? "reduce" : "full";
+  }, [reduceMotion]);
+
   useEffect(() => {
     let active = true;
-    // Keep the boot curtain up briefly so its staggered steps settle, unless the
-    // visitor prefers reduced motion — then the studio appears as soon as it is ready.
-    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // Keep the boot curtain up briefly so its staggered steps settle, unless motion is reduced —
+    // then the studio appears as soon as it is ready. The store has not rehydrated yet at this
+    // point, so the persisted preference is read straight from localStorage (same rule as
+    // useAppReducedMotion and the inline boot script).
+    const bootReduced = resolveReducedMotion(readStoredMotionPref(), {
+      system: systemPrefersReducedMotion(),
+      lowEnd: isLowEndDevice(),
+    });
     let holdTimer: number | null = null;
-    if (reduceMotion) {
+    if (bootReduced) {
       setSettled(true);
     } else {
       holdTimer = window.setTimeout(() => {
@@ -480,7 +526,7 @@ export default function ResumeStudio() {
 
   return (
     <MotionProvider>
-      <MotionConfig reducedMotion="user">
+      <MotionConfig reducedMotion={reduceMotion ? "always" : "user"}>
         <div className="studio-root">
           {/* Registers public/sw.js in production builds (offline app shell; never touches resume data). */}
           <PwaRegistrar />

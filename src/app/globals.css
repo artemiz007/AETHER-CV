@@ -3749,6 +3749,8 @@ button:disabled {
 /* ---------- Responsive ---------- */
 
 @media (max-width: 1180px) {
+  /* Three capsules (Hand, Theme, Accent, Motion) share the row with the actions: tighten the gaps. */
+  .topbar { gap: 10px; }
   .brand-meta { display: none; }
   .top-btn-label { display: none; }
   .top-icon-btn { padding: 0 9px; }
@@ -5193,7 +5195,8 @@ body {
 
 /* ---- Hand switch (existing) in glass ---- */
 .hand-switch,
-.theme-switch {
+.theme-switch,
+.motion-switch {
   border: 1px solid var(--glass-border);
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.015)),
@@ -5216,15 +5219,17 @@ body {
     0 8px 18px -12px rgba(var(--accent-rgb), 0.8);
 }
 
-/* ---- Theme switch (Light / Black) ---- */
-.theme-switch-wrap {
+/* ---- Theme switch (Light / Black) and Motion switch (Full / Reduced) ---- */
+.theme-switch-wrap,
+.motion-switch-wrap {
   display: flex;
   align-items: center;
   gap: 8px;
   flex: none;
 }
 
-.theme-switch-label {
+.theme-switch-label,
+.motion-switch-label {
   font-family: var(--font-mono);
   font-size: 9.5px;
   font-weight: 600;
@@ -5233,7 +5238,8 @@ body {
   color: var(--muted-2);
 }
 
-.theme-switch {
+.theme-switch,
+.motion-switch {
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -5242,7 +5248,8 @@ body {
   border-radius: 11px;
 }
 
-.theme-key {
+.theme-key,
+.motion-key {
   position: relative;
   isolation: isolate;
   display: inline-flex;
@@ -5263,9 +5270,20 @@ body {
 }
 
 .theme-key:hover,
-.theme-key.is-active { color: var(--ink); }
+.theme-key.is-active,
+.motion-key:hover,
+.motion-key.is-active { color: var(--ink); }
 
-.theme-key-pill {
+/* The OS prefers-reduced-motion setting locks the Full key off (it wins over the switch). */
+.motion-key:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.motion-key:disabled:hover { color: var(--muted); }
+
+.theme-key-pill,
+.motion-key-pill {
   position: absolute;
   inset: 0;
   z-index: -1;
@@ -5279,7 +5297,9 @@ body {
 }
 
 .theme-key-icon,
-.theme-key-text { position: relative; }
+.theme-key-text,
+.motion-key-icon,
+.motion-key-text { position: relative; }
 
 .theme-key-black .theme-key-icon { fill: currentColor; }
 
@@ -5657,11 +5677,14 @@ html[data-theme="light"] .accent-key-ring {
   .hand-switch-label,
   .theme-switch-label,
   .accent-switch-label,
+  .motion-switch-label,
   .hand-key-text,
-  .theme-key-text { display: none; }
+  .theme-key-text,
+  .motion-key-text { display: none; }
 
   .hand-key,
-  .theme-key { padding: 0 9px; }
+  .theme-key,
+  .motion-key { padding: 0 9px; }
 }
 
 /* Below 1320px the top-bar button labels hide so the two extra capsules still fit on one row. */
@@ -5686,6 +5709,7 @@ html[data-theme="light"] .accent-key-ring {
      and the Accent dots sit right beside it. */
   .topbar .theme-switch-wrap { order: 3; margin-left: auto; }
   .topbar .accent-switch-wrap { order: 3; }
+  .topbar .motion-switch-wrap { order: 3; }
   .topbar .top-actions {
     order: 4;
     flex: 1 1 100%;
@@ -5736,6 +5760,7 @@ html[data-theme="light"] .accent-key-ring {
   .zoom-controls,
   .hand-switch,
   .theme-switch,
+  .motion-switch,
   .mobile-switch,
   .top-icon-btn,
   .accordion-card,
@@ -6121,4 +6146,38 @@ html[data-theme="light"] .boot-atmos-grid {
   .spatial-layer {
     transform: none !important;
   }
+}
+
+
+/* ============================================================================
+   MOTION SWITCH — html[data-motion="reduce"]
+   ----------------------------------------------------------------------------
+   The Motion capsule in the top bar (Full / Reduced) and the low-end device /
+   Save-Data detection in src/lib/motion/motionPref.ts set data-motion="reduce"
+   on <html> (pre-paint via layout.tsx's inline script, then ResumeStudio).
+   Framer Motion is switched to reducedMotion="always" at the same moment, so
+   every JS-driven transform/layout animation degrades to an opacity fade or a
+   snap. The rules below cover what JS does not drive: CSS keyframes, CSS
+   transitions, hover transforms and smooth scrolling — the same set the
+   prefers-reduced-motion media query already disables.
+   ========================================================================== */
+
+html[data-motion="reduce"] *,
+html[data-motion="reduce"] *::before,
+html[data-motion="reduce"] *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
+}
+
+html[data-motion="reduce"] .brand:hover .brand-mark,
+html[data-motion="reduce"] .brand:active .brand-mark {
+  transform: none;
+}
+
+html[data-motion="reduce"] .spatial-shard,
+html[data-motion="reduce"] .boot-atmos-grid,
+html[data-motion="reduce"] .jd-import .spin {
+  animation: none !important;
 }
