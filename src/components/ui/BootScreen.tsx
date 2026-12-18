@@ -4,6 +4,7 @@ import { motion, type Variants } from "framer-motion";
 import { Check } from "lucide-react";
 import { BrandMark } from "./BrandMark";
 import { DURATIONS, EASINGS, SPRINGS } from "@/lib/motion/motion-tokens";
+import { BOOT_BAR_DELAY_S, BOOT_BAR_FILL_S } from "@/lib/boot-timing";
 
 /**
  * Boot steps shown while the local workspace rehydrates. They are a status
@@ -18,11 +19,11 @@ const BOOT_STEPS = [
 ];
 
 /**
- * Boot intro timing. The curtain is held for MIN_BOOT_MS (2500 ms in
- * ResumeStudio), so the brand, subtitle, four steps and bar are paced to fill
- * that hold instead of finishing early. If MIN_BOOT_MS changes, scale these
- * three values with it so the last step and the bar still finish inside the
- * hold with a beat to spare.
+ * Boot intro pacing. The curtain is held for BOOT_HOLD_MS (src/lib/boot-timing.ts),
+ * so the brand, subtitle and four steps are spaced to fill that hold:
+ *   brand 0.40s → subtitle 0.66s → steps 0.92 / 1.14 / 1.36 / 1.58s.
+ * If the hold changes, scale these three values with it; the loading bar
+ * adapts on its own because BOOT_BAR_FILL_S is derived from the hold.
  */
 const BOOT_DELAY = 0.4;
 const BOOT_STAGGER = 0.26;
@@ -58,12 +59,19 @@ const markVariants: Variants = {
   exit: { opacity: 0, y: -5, transition: { duration: DURATIONS.instant, ease: EASINGS.in } },
 };
 
-const barVariants: Variants = {
-  initial: { opacity: 0, scaleX: 0.6 },
-  // Starts once the fourth step (≈1.58s) has landed; the fill then runs to ≈2.1s.
-  animate: { opacity: 1, scaleX: 1, transition: { duration: DURATIONS.slow, ease: EASINGS.out, delay: 0.5 } },
-  exit: { opacity: 0, transition: { duration: DURATIONS.instant, ease: EASINGS.in } },
-};
+/**
+ * Loading bar. The track is a plain element so the bar is visible from the
+ * first frame; the fill is a determinate meter: scaleX 0 → 1, left to right,
+ * at a constant rate from BOOT_BAR_DELAY_S, reaching 100% at BOOT_HOLD_S —
+ * the same instant ResumeStudio lifts the curtain. It uses explicit
+ * initial/animate props (not variants) so the root's step stagger cannot
+ * shift its start time.
+ */
+const BAR_FILL_TRANSITION = {
+  delay: BOOT_BAR_DELAY_S,
+  duration: BOOT_BAR_FILL_S,
+  ease: "linear",
+} as const;
 
 /**
  * BootScreen — atmospheric startup curtain.
@@ -119,9 +127,16 @@ export function BootScreen() {
         ))}
       </motion.ul>
 
-      <motion.div className="boot-bar" aria-hidden="true" variants={barVariants}>
-        <span className="boot-bar-fill" />
-      </motion.div>
+      {/* Decorative: the root role="status" region already announces startup. */}
+      <div className="boot-bar" aria-hidden="true">
+        <motion.span
+          className="boot-bar-fill"
+          style={{ transformOrigin: "left center" }}
+          initial={{ scaleX: 0 }}
+          animate={{ scaleX: 1 }}
+          transition={BAR_FILL_TRANSITION}
+        />
+      </div>
     </motion.div>
   );
 }

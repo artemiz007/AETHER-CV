@@ -18,6 +18,7 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { IntroScreen } from "@/components/ui/IntroScreen";
 import { Toast } from "@/components/ui/Toast";
 import { analyzeResume } from "@/lib/atsAnalyzer";
+import { BOOT_HOLD_MS } from "@/lib/boot-timing";
 import { countWords, getAllBullets } from "@/lib/resumeDisplay";
 import type { ImportSource, ParsedResume } from "@/lib/resumeTextParser";
 import { DURATIONS, EASINGS, SPATIAL, SPRINGS } from "@/lib/motion/motion-tokens";
@@ -26,8 +27,8 @@ import { useResumeStore } from "@/store/useResumeStore";
 import type { EnhanceRequest, ResumeData, SectionId, ToastMessage, ToastTone } from "@/types/resume";
 
 const SPRING = SPRINGS.studio;
-/** Minimum time the boot curtain stays up so its staggered steps can be read (skipped for reduced motion). */
-export const MIN_BOOT_MS = 2500;
+// The boot hold (BOOT_HOLD_MS, src/lib/boot-timing.ts) is the minimum time the curtain stays up so its
+// staggered steps can be read and the loading bar can reach 100%; skipped for reduced motion.
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // The intro greeting is shown on a visitor's first visit and can be replayed from the brand or the About dialog.
 const INTRO_STORAGE_KEY = "aether-cv-intro-v1";
@@ -325,7 +326,7 @@ export default function ResumeStudio() {
     } else {
       holdTimer = window.setTimeout(() => {
         if (active) setSettled(true);
-      }, MIN_BOOT_MS);
+      }, BOOT_HOLD_MS);
     }
 
     Promise.resolve(useResumeStore.persist.rehydrate())

@@ -8,6 +8,7 @@ import {
   ChevronDown,
   Eye,
   EyeOff,
+  Palette,
   RefreshCw,
   Rows3,
   ShieldCheck,
@@ -43,7 +44,12 @@ const SPRING = SPRINGS.studio;
 const TAP = { scale: 0.96 };
 
 type AccordionId = "identity" | SectionId;
-export type EditorTab = "content" | "ats";
+/**
+ * Editor tabs: Content = resume sections, Style = design deck (layout, theme,
+ * type), ATS match = analyzer + checklist. Only Content maps to preview sections.
+ */
+export type EditorTab = "content" | "style" | "ats";
+const TAB_ORDER: EditorTab[] = ["content", "style", "ats"];
 
 const SECTION_ACCORDION_ORDER: AccordionId[] = [
   "summary",
@@ -126,6 +132,7 @@ export function EditorPane({
   const [pendingDelete, setPendingDelete] = useState<DeleteRequest | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const contentTabRef = useRef<HTMLButtonElement>(null);
+  const styleTabRef = useRef<HTMLButtonElement>(null);
   const atsTabRef = useRef<HTMLButtonElement>(null);
 
   const orderedAccordions: AccordionId[] = ["identity", ...data.sectionOrder];
@@ -147,10 +154,10 @@ export function EditorPane({
     [openSections, activeSection, onActiveSectionChange],
   );
 
-  /** ATS tab has no preview counterpart, so leaving Content clears the highlight. */
+  /** Style and ATS have no section counterpart on the preview, so leaving Content clears the highlight. */
   const handleTabChange = useCallback(
     (tab: EditorTab) => {
-      if (tab === "ats") onActiveSectionChange(null);
+      if (tab !== "content") onActiveSectionChange(null);
       onTabChange(tab);
     },
     [onTabChange, onActiveSectionChange],
@@ -165,11 +172,16 @@ export function EditorPane({
       return;
     }
     event.preventDefault();
+    const index = TAB_ORDER.indexOf(activeTab);
     let nextTab: EditorTab = activeTab;
-    if (event.key === "ArrowLeft" || event.key === "Home") nextTab = "content";
-    if (event.key === "ArrowRight" || event.key === "End") nextTab = "ats";
+    if (event.key === "ArrowLeft") nextTab = TAB_ORDER[(index - 1 + TAB_ORDER.length) % TAB_ORDER.length];
+    if (event.key === "ArrowRight") nextTab = TAB_ORDER[(index + 1) % TAB_ORDER.length];
+    if (event.key === "Home") nextTab = TAB_ORDER[0];
+    if (event.key === "End") nextTab = TAB_ORDER[TAB_ORDER.length - 1];
     handleTabChange(nextTab);
-    (nextTab === "content" ? contentTabRef : atsTabRef).current?.focus();
+    if (nextTab === "content") contentTabRef.current?.focus();
+    else if (nextTab === "style") styleTabRef.current?.focus();
+    else atsTabRef.current?.focus();
   };
 
   const handleNavigateIssue = (target: NonNullable<AnalyzerIssue["target"]>) => {
@@ -260,6 +272,30 @@ export function EditorPane({
           <span className="editor-tab-text">Content</span>
         </motion.button>
         <motion.button
+          ref={styleTabRef}
+          type="button"
+          role="tab"
+          id="editor-tab-style"
+          className={cn("editor-tab", activeTab === "style" && "is-active")}
+          aria-selected={activeTab === "style"}
+          aria-controls="editor-panel-style"
+          tabIndex={activeTab === "style" ? 0 : -1}
+          onClick={() => handleTabChange("style")}
+          whileTap={TAP}
+          transition={DETENTS.transition}
+        >
+          {activeTab === "style" ? (
+            <motion.span
+              layoutId="editor-tab-pill"
+              className="editor-tab-pill"
+              transition={SPRING}
+              aria-hidden="true"
+            />
+          ) : null}
+          <Palette size={14} aria-hidden="true" />
+          <span className="editor-tab-text">Style</span>
+        </motion.button>
+        <motion.button
           ref={atsTabRef}
           type="button"
           role="tab"
@@ -299,8 +335,6 @@ export function EditorPane({
             labelledBy="editor-tab-content"
             className="editor-panel"
           >
-            <DesignDeck />
-
             <div className="section-list-head">
               <div>
                 <h2 className="section-list-title">Resume sections</h2>
@@ -473,6 +507,16 @@ export function EditorPane({
                 );
               })}
             </div>
+          </StudioPanel>
+        ) : activeTab === "style" ? (
+          <StudioPanel
+            key="style"
+            id="editor-panel-style"
+            role="tabpanel"
+            labelledBy="editor-tab-style"
+            className="editor-panel"
+          >
+            <DesignDeck />
           </StudioPanel>
         ) : (
           <StudioPanel
