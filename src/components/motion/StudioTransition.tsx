@@ -50,7 +50,13 @@ export function StudioTransition({
 
 const PANEL_VARIANTS: Variants = {
   initial: { opacity: 0, y: 10 },
-  animate: { opacity: 1, y: 0, transition: { duration: DURATIONS.base, ease: EASINGS.out } },
+  // The slide settles on the soft `reveal` spring (tokens) while opacity fades on the house ease-out,
+  // so tab panels and editor views land gently instead of stopping at the end of a tween.
+  animate: {
+    opacity: 1,
+    y: 0,
+    transition: { ...SPRINGS.reveal, opacity: { duration: DURATIONS.quick + 0.04, ease: EASINGS.out } },
+  },
   exit: { opacity: 0, y: -6, transition: { duration: DURATIONS.quick, ease: EASINGS.in } },
 };
 
