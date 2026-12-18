@@ -1,13 +1,14 @@
 /**
- * App appearance themes — three dark-family Liquid Glass modes applied through
- * `data-theme` on <html>. They are separate from the resume paper themes in
+ * App appearance themes — three Liquid Glass modes applied through `data-theme`
+ * on <html>: Night (deep indigo, default), Light (daylight paper glass) and
+ * Black (true OLED). They are separate from the resume paper themes in
  * `design.ts` / `resume.css` (which only style the printed CV sheet) and are
  * never exported with resume data.
  */
-export type AppThemeMode = "night" | "dark" | "black";
+export type AppThemeMode = "night" | "light" | "black";
 
 /** Segmented-switch order, left to right. */
-export const APP_THEMES: readonly AppThemeMode[] = ["night", "dark", "black"];
+export const APP_THEMES: readonly AppThemeMode[] = ["night", "light", "black"];
 
 export const DEFAULT_APP_THEME: AppThemeMode = "night";
 
@@ -27,11 +28,11 @@ export const APP_THEME_META: Record<AppThemeMode, AppThemeMeta> = {
     hint: "Indigo-slate glass with cool cyan highlights",
     themeColor: "#0b1020",
   },
-  dark: {
-    id: "dark",
-    label: "Dark",
-    hint: "Neutral slate-charcoal glass balanced for long edits",
-    themeColor: "#121316",
+  light: {
+    id: "light",
+    label: "Light",
+    hint: "Daylight paper glass with crisp ink contrast",
+    themeColor: "#eef2f9",
   },
   black: {
     id: "black",
@@ -41,9 +42,13 @@ export const APP_THEME_META: Record<AppThemeMode, AppThemeMeta> = {
   },
 };
 
-/** Anything other than the two stored words falls back to "night" (default). */
+/**
+ * Anything other than the two stored words falls back to "night" (default).
+ * The retired "dark" mode is not migrated: a visitor who still has it stored
+ * simply lands on the default Night theme.
+ */
 export function parseAppTheme(value: unknown): AppThemeMode {
-  return value === "dark" || value === "black" ? value : "night";
+  return value === "light" || value === "black" ? value : "night";
 }
 
 export function appThemeColor(mode: AppThemeMode): string {

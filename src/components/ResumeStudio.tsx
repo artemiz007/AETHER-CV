@@ -407,7 +407,7 @@ export default function ResumeStudio() {
   const [settled, setSettled] = useState(false);
   const themeMode = useResumeStore((state) => state.themeMode);
 
-  // Apply the app theme (night | dark | black) to <html> and keep the browser's theme-color in sync.
+  // Apply the app theme (night | light | black) to <html> and keep the browser's theme-color in sync.
   // The inline script in layout.tsx sets the attribute before first paint; this effect is the source of
   // truth after every change (including the value restored from localStorage on rehydrate).
   useEffect(() => {

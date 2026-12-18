@@ -76,7 +76,7 @@ export function TopBar({
   /** Which side the editor pane sits on (left/right hand switch). */
   editorSide: EditorSide;
   onEditorSideChange: (side: EditorSide) => void;
-  /** App appearance (Night / Dark / Black) for the glass surfaces. */
+  /** App appearance (Night / Light / Black) for the glass surfaces. */
   themeMode: AppThemeMode;
   onThemeModeChange: (mode: AppThemeMode) => void;
 }) {
