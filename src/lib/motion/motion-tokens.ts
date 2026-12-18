@@ -14,7 +14,7 @@ import type { BezierDefinition, Transition, Variants } from "framer-motion";
  *   and parallax are applied to wrappers around cards, never to the sheet.
  */
 
-export type SpringName = "snappy" | "studio" | "gentle" | "detent";
+export type SpringName = "snappy" | "studio" | "gentle" | "detent" | "reveal";
 
 export interface SpringPreset {
   type: "spring";
@@ -32,6 +32,11 @@ export const SPRINGS: Record<SpringName, SpringPreset> = {
   gentle: { type: "spring", stiffness: 170, damping: 24, mass: 1 },
   /** Button and control detents: fast press, quick settle. */
   detent: { type: "spring", stiffness: 700, damping: 30, mass: 0.55 },
+  /**
+   * Folding surfaces that change size (accordion bodies). Nearly critically damped
+   * (ratio ≈ 0.91): it settles with a whisper of overshoot instead of stopping dead.
+   */
+  reveal: { type: "spring", stiffness: 340, damping: 32, mass: 0.9 },
 };
 
 const bezier = (a: number, b: number, c: number, d: number): BezierDefinition => [a, b, c, d];

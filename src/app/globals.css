@@ -4579,9 +4579,25 @@ button:disabled {
 
 .hand-key:hover { color: var(--ink); }
 
-.hand-key.is-active {
-  color: var(--ink);
-  border-color: rgba(56, 189, 248, 0.42);
+.hand-key { isolation: isolate; }
+
+.hand-key.is-active { color: var(--ink); }
+
+.hand-key-icon {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Shared-layout pill (layoutId="hand-switch-pill"): glides between Left and Right while the
+   icon and label stay above it. The glass block below refines its colours for each theme. */
+.hand-key-pill {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 8px;
+  border: 1px solid rgba(56, 189, 248, 0.42);
   background: linear-gradient(180deg, rgba(56, 189, 248, 0.24), rgba(99, 102, 241, 0.14));
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.1),
@@ -4902,8 +4918,9 @@ body {
     var(--glass-shadow-sm);
 }
 
-.hand-key.is-active {
+.hand-key-pill {
   border-color: rgba(56, 189, 248, 0.46);
+  background: var(--tab-pill-bg);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.28),
     inset 1px 0 0 rgba(160, 220, 255, 0.14),
@@ -5494,5 +5511,31 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .jd-import .spin {
     animation: none;
+  }
+}
+
+
+/* ============================================================================
+   PANE MOTION (hand-switch mirror flip)
+   ----------------------------------------------------------------------------
+   Wrap each workspace pane's content so ResumeStudio can glide it with
+   transform/opacity when the Hand switch mirrors the layout. The wrapper is
+   layout-transparent (same flex column as .editor-pane / .canvas-pane) and is
+   never the target of `layout` projection, so the resume sheet and inputs stay
+   crisp; at rest it has no transform or opacity and print is unaffected.
+   ========================================================================== */
+
+.pane-motion {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+@media print {
+  .pane-motion {
+    transform: none !important;
+    opacity: 1 !important;
   }
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { MotionConfig, motion } from "framer-motion";
+import { MotionConfig, motion, useAnimationControls, useReducedMotion } from "framer-motion";
 import { Eye, PenLine } from "lucide-react";
 import { CanvasPane } from "@/components/canvas/CanvasPane";
 import { PrintResume } from "@/components/canvas/PrintResume";
@@ -90,6 +90,20 @@ function Workspace() {
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const toastTimer = useRef<number | null>(null);
 
+  // Hand-switch mirror flip: the two pane wrappers are driven imperatively so the DOM (and with
+  // it scroll position, focus and any open fields) is never remounted while the layout mirrors.
+  const reduceMotion = useReducedMotion();
+  const editorPanes = useAnimationControls();
+  const canvasPanes = useAnimationControls();
+  const flipTimer = useRef<number | null>(null);
+
+  useEffect(
+    () => () => {
+      if (flipTimer.current !== null) window.clearTimeout(flipTimer.current);
+    },
+    [],
+  );
+
   const report = useMemo(() => analyzeResume(data, targetJD), [data, targetJD]);
   const completion = useMemo(() => computeCompletion(data), [data]);
 
@@ -116,9 +130,16 @@ function Workspace() {
     if (saved !== "left") setEditorSide(saved);
   }, []);
 
+  // Mirroring the workspace is a two-beat move: both panes first dip toward the side they are
+  // heading to, the grid order swaps while they are invisible, then they glide in from where they
+  // came. Only transform and opacity animate, so both panes stay crisp and keep their scroll
+  // position and focus (the DOM is never remounted). Reduced motion swaps instantly.
   const handleEditorSideChange = useCallback(
     (side: EditorSide) => {
-      setEditorSide(side);
+      if (flipTimer.current !== null) {
+        window.clearTimeout(flipTimer.current);
+        flipTimer.current = null;
+      }
       writeEditorSide(side);
       notify(
         side === "right"
@@ -126,9 +147,32 @@ function Workspace() {
           : "Left-handed layout: the editor is back on the left of the preview.",
         "info",
       );
-      // Phones show one pane at a time; keep the open pane, only the tab order flips.
+
+      if (reduceMotion || side === editorSide) {
+        setEditorSide(side);
+        return;
+      }
+
+      // +1 = the editor travels to the right, -1 = to the left.
+      const dir = side === "right" ? 1 : -1;
+      const dip = { duration: DURATIONS.quick - 0.04, ease: EASINGS.in };
+
+      // Beat 1: slide a little toward the destination and fade out.
+      void editorPanes.start({ opacity: 0, x: dir * 18, transition: dip });
+      void canvasPanes.start({ opacity: 0, x: -dir * 18, transition: dip });
+
+      flipTimer.current = window.setTimeout(() => {
+        flipTimer.current = null;
+        // Beat 2: swap the grid order while both panes are at opacity 0, then enter from the
+        // opposite side so each pane reads as sliding across to its new home.
+        setEditorSide(side);
+        editorPanes.set({ x: -dir * 34 });
+        canvasPanes.set({ x: dir * 34 });
+        void editorPanes.start({ opacity: 1, x: 0, transition: SPRINGS.studio });
+        void canvasPanes.start({ opacity: 1, x: 0, transition: { ...SPRINGS.studio, delay: 0.05 } });
+      }, 130);
     },
-    [notify],
+    [editorSide, notify, reduceMotion, editorPanes, canvasPanes],
   );
 
   const handleThemeModeChange = useCallback(
@@ -291,17 +335,20 @@ function Workspace() {
               mobilePane !== "editor" && "is-hidden-mobile",
             )}
           >
-            <EditorPane
-              activeTab={editorTab}
-              onTabChange={setEditorTab}
-              report={report}
-              onOpenEnhancer={setEnhanceRequest}
-              onLoadSample={handleLoadSample}
-              onRequestClear={() => setConfirmClear(true)}
-              onNotify={notify}
-              activeSection={sectionFocus}
-              onActiveSectionChange={setSectionFocus}
-            />
+            {/* pane-motion: the wrapper ResumeStudio glides when the Hand switch mirrors the workspace. */}
+            <motion.div className="pane-motion" animate={editorPanes}>
+              <EditorPane
+                activeTab={editorTab}
+                onTabChange={setEditorTab}
+                report={report}
+                onOpenEnhancer={setEnhanceRequest}
+                onLoadSample={handleLoadSample}
+                onRequestClear={() => setConfirmClear(true)}
+                onNotify={notify}
+                activeSection={sectionFocus}
+                onActiveSectionChange={setSectionFocus}
+              />
+            </motion.div>
           </div>
           <div
             className={cn(
@@ -309,7 +356,9 @@ function Workspace() {
               mobilePane !== "preview" && "is-hidden-mobile",
             )}
           >
-            <CanvasPane data={data} design={design} />
+            <motion.div className="pane-motion" animate={canvasPanes}>
+              <CanvasPane data={data} design={design} />
+            </motion.div>
           </div>
         </SpatialStage>
 

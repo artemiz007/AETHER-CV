@@ -423,7 +423,7 @@ export function EditorPane({
                         <motion.span
                           className="accordion-chevron"
                           animate={{ rotate: open ? 180 : 0 }}
-                          transition={{ duration: DURATIONS.quick + 0.04, ease: EASINGS.out }}
+                          transition={SPRINGS.detent}
                           aria-hidden="true"
                         >
                           <ChevronDown size={15} />
@@ -495,8 +495,10 @@ export function EditorPane({
                           animate={{ height: "auto", opacity: 1 }}
                           exit={{ height: 0, opacity: 0 }}
                           transition={{
-                            height: { duration: DURATIONS.base - 0.04, ease: EASINGS.out },
-                            opacity: { duration: DURATIONS.quick },
+                            // A soft spring fold (tokens: SPRINGS.reveal) instead of a hard stop,
+                            // with the content fading in just ahead of the height settling.
+                            height: SPRINGS.reveal,
+                            opacity: { duration: DURATIONS.quick - 0.04, ease: EASINGS.out },
                           }}
                         >
                           <div className="accordion-inner">{renderAccordionBody(id)}</div>
