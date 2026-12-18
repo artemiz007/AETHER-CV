@@ -1,16 +1,107 @@
-import { BrandMark } from "./BrandMark";
+"use client";
 
+import { motion, type Variants } from "framer-motion";
+import { Check } from "lucide-react";
+import { BrandMark } from "./BrandMark";
+import { DURATIONS, EASINGS, SPRINGS, STAGGER } from "@/lib/motion/motion-tokens";
+
+/**
+ * Boot steps shown while the local workspace rehydrates. They are a status
+ * read-out (not a fake progress meter): each line is a real phase of startup
+ * that has already been reached by the time the studio settles.
+ */
+const BOOT_STEPS = [
+  { code: "01", label: "Local workspace link", detail: "aether-cv-v1" },
+  { code: "02", label: "Validating snapshot", detail: "schema v1" },
+  { code: "03", label: "Hydrating editor state", detail: "content · layout" },
+  { code: "04", label: "Calibrating live canvas", detail: "editorial · chronicle · matrix" },
+];
+
+const rootVariants: Variants = {
+  initial: {},
+  animate: { transition: { staggerChildren: STAGGER.base, delayChildren: 0.08 } },
+  exit: {
+    opacity: 0,
+    scale: 1.012,
+    transition: { duration: DURATIONS.exit, ease: EASINGS.in, staggerChildren: 0.015 },
+  },
+};
+
+const stepVariants: Variants = {
+  initial: { opacity: 0, y: 10 },
+  animate: { opacity: 1, y: 0, transition: SPRINGS.gentle },
+  exit: { opacity: 0, y: -5, transition: { duration: DURATIONS.instant, ease: EASINGS.in } },
+};
+
+const markVariants: Variants = {
+  initial: { opacity: 0, y: 12, scale: 0.94 },
+  animate: { opacity: 1, y: 0, scale: 1, transition: SPRINGS.studio },
+  exit: { opacity: 0, y: -5, transition: { duration: DURATIONS.instant, ease: EASINGS.in } },
+};
+
+const barVariants: Variants = {
+  initial: { opacity: 0, scaleX: 0.6 },
+  animate: { opacity: 1, scaleX: 1, transition: { duration: DURATIONS.slow, ease: EASINGS.out, delay: 0.1 } },
+  exit: { opacity: 0, transition: { duration: DURATIONS.instant, ease: EASINGS.in } },
+};
+
+/**
+ * BootScreen — atmospheric startup curtain.
+ *
+ * It is a direct child of <AnimatePresence mode="wait"> in ResumeStudio, so
+ * the root uses variant labels ("initial" / "animate" / "exit") and the
+ * parent's exit propagates to every step. Framer's MotionConfig
+ * (reducedMotion="user") strips the transforms for visitors who ask for less
+ * motion; the CSS drift animation is zeroed by the global reduced-motion rule.
+ */
 export function BootScreen() {
   return (
-    <div className="boot" role="status" aria-live="polite" aria-busy="true">
-      <div className="boot-brand">
-        <BrandMark size={40} />
-        <span className="boot-wordmark">AETHER // CV</span>
+    <motion.div
+      className="boot"
+      role="status"
+      aria-live="polite"
+      aria-busy="true"
+      variants={rootVariants}
+      initial="initial"
+      animate="animate"
+      exit="exit"
+    >
+      <div className="boot-atmos" aria-hidden="true">
+        <span className="boot-atmos-aura" />
+        <span className="boot-atmos-grid" />
       </div>
-      <p className="boot-sub">Restoring your local workspace</p>
-      <div className="boot-bar" aria-hidden="true">
+
+      <motion.div className="boot-brand" variants={markVariants}>
+        <BrandMark size={42} />
+        <span className="boot-wordmark">
+          AETHER <span className="boot-slashes">//</span> CV
+        </span>
+      </motion.div>
+
+      <motion.p className="boot-sub" variants={stepVariants}>
+        Restoring your local workspace
+      </motion.p>
+
+      <ul className="boot-steps" aria-label="Startup sequence">
+        {BOOT_STEPS.map((step) => (
+          <motion.li key={step.code} className="boot-step" variants={stepVariants}>
+            <span className="boot-step-icon" aria-hidden="true">
+              <Check size={10} strokeWidth={3} />
+            </span>
+            <span className="boot-step-code" aria-hidden="true">
+              {step.code}
+            </span>
+            <span className="boot-step-label">{step.label}</span>
+            <span className="boot-step-detail" aria-hidden="true">
+              {step.detail}
+            </span>
+          </motion.li>
+        ))}
+      </ul>
+
+      <motion.div className="boot-bar" aria-hidden="true" variants={barVariants}>
         <span className="boot-bar-fill" />
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   );
 }

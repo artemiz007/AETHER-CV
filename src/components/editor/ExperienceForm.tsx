@@ -6,11 +6,13 @@ import { TextField } from "@/components/ui/FormControls";
 import { getBulletSignals } from "@/lib/atsAnalyzer";
 import { TEXT_LIMITS } from "@/lib/design";
 import { cn, truncate } from "@/lib/utils";
+import { DETENTS, LIST_ITEM, LIST_ROW, SPRINGS } from "@/lib/motion/motion-tokens";
 import { useResumeStore } from "@/store/useResumeStore";
 import type { Bullet, EnhanceRequest, ExperienceItem } from "@/types/resume";
 import type { DeleteRequest } from "./deleteRequest";
 
-const SPRING = { type: "spring" as const, stiffness: 380, damping: 32, mass: 0.8 };
+const SPRING = SPRINGS.studio;
+const TAP = { scale: 0.96 };
 
 function BulletRow({
   bullet,
@@ -36,10 +38,10 @@ function BulletRow({
     <motion.div
       layout="position"
       className="bullet-row"
-      initial={{ opacity: 0, y: -8, scale: 0.985 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      exit={{ opacity: 0, x: 18, scale: 0.97, transition: { duration: 0.16 } }}
-      transition={SPRING}
+      variants={LIST_ROW}
+      initial="initial"
+      animate="animate"
+      exit="exit"
     >
       <div className="bullet-meta">
         <span className="bullet-label">Bullet {String(index + 1).padStart(2, "0")}</span>
@@ -166,7 +168,7 @@ export function ExperienceForm({
         </div>
       ) : null}
 
-      <AnimatePresence initial={false}>
+      <AnimatePresence mode="popLayout" initial={false}>
         {experience.map((exp, index) => {
           const roleLabel = exp.role.trim() || "Untitled role";
           const companyLabel = exp.company.trim() || "Company not set";
@@ -176,10 +178,10 @@ export function ExperienceForm({
               id={`editor-item-${exp.id}`}
               layout="position"
               className="item-card"
-              initial={{ opacity: 0, y: -12, scale: 0.985 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, x: 22, scale: 0.97, transition: { duration: 0.18 } }}
-              transition={SPRING}
+              variants={LIST_ITEM}
+              initial="initial"
+              animate="animate"
+              exit="exit"
             >
               <header className="item-head">
                 <span className="item-index">{String(index + 1).padStart(2, "0")}</span>
@@ -291,7 +293,7 @@ export function ExperienceForm({
                 </div>
 
                 <div className="bullet-list">
-                  <AnimatePresence initial={false}>
+                  <AnimatePresence mode="popLayout" initial={false}>
                     {exp.bullets.map((bullet, bulletIndex) => (
                       <BulletRow
                         key={bullet.id}
@@ -306,24 +308,32 @@ export function ExperienceForm({
                   </AnimatePresence>
                 </div>
 
-                <button
+                <motion.button
                   type="button"
                   className="btn btn-dashed"
                   onClick={() => addBullet(exp.id)}
+                  whileTap={TAP}
+                  transition={DETENTS.transition}
                 >
                   <Plus size={14} aria-hidden="true" />
                   Add bullet
-                </button>
+                </motion.button>
               </div>
             </motion.article>
           );
         })}
       </AnimatePresence>
 
-      <button type="button" className="btn btn-outline add-entry-btn" onClick={addExperience}>
+      <motion.button
+        type="button"
+        className="btn btn-outline add-entry-btn"
+        onClick={addExperience}
+        whileTap={TAP}
+        transition={DETENTS.transition}
+      >
         <Plus size={15} aria-hidden="true" />
         Add role
-      </button>
+      </motion.button>
     </div>
   );
 }

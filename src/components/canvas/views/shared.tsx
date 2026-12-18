@@ -3,9 +3,10 @@
 import { AnimatePresence, motion } from "framer-motion";
 import type { CSSProperties, ReactNode } from "react";
 import { contactItems, groupSkills } from "@/lib/resumeDisplay";
+import { SPRINGS } from "@/lib/motion/motion-tokens";
 import type { MetricItem, Profile, SkillItem } from "@/types/resume";
 
-const SPRING = { type: "spring" as const, stiffness: 380, damping: 32, mass: 0.8 };
+const SPRING = SPRINGS.studio;
 const METRIC_SCAN_SOURCE =
   /(?:[$€£]\s?)?\d[\d,.]*(?:\s?(?:%|x|ms|k|m|b|s|hrs?|hours?|days?|weeks?|months?|markets?|customers?|users?|accounts?|transactions?|engineers?|releases?|minutes?|defects?|clients?|teams?|squads?))?\+?/i;
 

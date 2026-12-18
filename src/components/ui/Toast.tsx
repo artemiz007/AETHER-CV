@@ -2,6 +2,7 @@
 
 import { AnimatePresence, motion } from "framer-motion";
 import { AlertTriangle, CheckCircle2, Info, X } from "lucide-react";
+import { SPRINGS } from "@/lib/motion/motion-tokens";
 import type { ToastMessage } from "@/types/resume";
 
 export function Toast({
@@ -24,13 +25,20 @@ export function Toast({
             initial={{ opacity: 0, y: 16, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 8, scale: 0.97 }}
-            transition={{ type: "spring", stiffness: 380, damping: 32, mass: 0.8 }}
+            transition={SPRINGS.studio}
           >
             <Icon size={17} className="toast-icon" aria-hidden="true" />
             <span className="toast-message">{toast.message}</span>
-            <button type="button" className="toast-close" onClick={onDismiss} aria-label="Dismiss notification">
+            <motion.button
+              type="button"
+              className="toast-close"
+              onClick={onDismiss}
+              aria-label="Dismiss notification"
+              whileTap={{ scale: 0.9 }}
+              transition={SPRINGS.detent}
+            >
               <X size={14} aria-hidden="true" />
-            </button>
+            </motion.button>
           </motion.div>
         ) : null}
       </AnimatePresence>

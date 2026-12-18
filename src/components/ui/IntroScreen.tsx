@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { ArrowRight, Info, Layers, ScanSearch, ShieldCheck, Upload } from "lucide-react";
 import { BrandMark } from "./BrandMark";
 import { APP_NAME, APP_VERSION } from "@/lib/design";
+import { DURATIONS, EASINGS, SPRINGS, STAGGER } from "@/lib/motion/motion-tokens";
 
 const HIGHLIGHTS = [
   { icon: Layers, title: "Three live layouts", copy: "Editorial, timeline, and matrix views of the same resume." },
@@ -46,8 +47,8 @@ export function IntroScreen({
           aria-labelledby="intro-title"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
-          exit={{ opacity: 0, transition: { duration: 0.22 } }}
-          transition={{ duration: 0.3 }}
+          exit={{ opacity: 0, transition: { duration: DURATIONS.exit - 0.02, ease: EASINGS.in } }}
+          transition={{ duration: DURATIONS.base }}
         >
           <div className="intro-grid" aria-hidden="true" />
           <div className="intro-glow" aria-hidden="true" />
@@ -57,7 +58,7 @@ export function IntroScreen({
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 10, transition: { duration: 0.18 } }}
-            transition={{ type: "spring", stiffness: 320, damping: 30, mass: 0.9 }}
+            transition={SPRINGS.studio}
           >
             <div className="intro-brand">
               <BrandMark size={52} />
@@ -84,7 +85,7 @@ export function IntroScreen({
                   className="intro-highlight"
                   initial={{ opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.12 + index * 0.06, duration: 0.3 }}
+                  transition={{ delay: 0.12 + index * STAGGER.tight, duration: DURATIONS.base, ease: EASINGS.out }}
                 >
                   <span className="intro-highlight-icon" aria-hidden="true">
                     <Icon size={16} />

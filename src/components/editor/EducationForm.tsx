@@ -4,11 +4,13 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Plus, Trash2 } from "lucide-react";
 import { TextAreaField, TextField } from "@/components/ui/FormControls";
 import { TEXT_LIMITS } from "@/lib/design";
+import { DETENTS, LIST_ITEM, SPRINGS } from "@/lib/motion/motion-tokens";
 import { useResumeStore } from "@/store/useResumeStore";
 import type { EducationItem } from "@/types/resume";
 import type { DeleteRequest } from "./deleteRequest";
 
-const SPRING = { type: "spring" as const, stiffness: 380, damping: 32, mass: 0.8 };
+const SPRING = SPRINGS.studio;
+const TAP = { scale: 0.96 };
 
 export function EducationForm({
   onRequestDelete,
@@ -42,7 +44,7 @@ export function EducationForm({
         </div>
       ) : null}
 
-      <AnimatePresence initial={false}>
+      <AnimatePresence mode="popLayout" initial={false}>
         {education.map((item, index) => {
           const label = item.degree.trim() || "Untitled credential";
           return (
@@ -51,10 +53,10 @@ export function EducationForm({
               id={`editor-item-${item.id}`}
               layout="position"
               className="item-card"
-              initial={{ opacity: 0, y: -10, scale: 0.985 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, x: 20, scale: 0.97, transition: { duration: 0.16 } }}
-              transition={SPRING}
+              variants={LIST_ITEM}
+              initial="initial"
+              animate="animate"
+              exit="exit"
             >
               <header className="item-head">
                 <span className="item-index">{String(index + 1).padStart(2, "0")}</span>
@@ -135,10 +137,16 @@ export function EducationForm({
         })}
       </AnimatePresence>
 
-      <button type="button" className="btn btn-outline add-entry-btn" onClick={addEducation}>
+      <motion.button
+        type="button"
+        className="btn btn-outline add-entry-btn"
+        onClick={addEducation}
+        whileTap={TAP}
+        transition={DETENTS.transition}
+      >
         <Plus size={15} aria-hidden="true" />
         Add education
-      </button>
+      </motion.button>
     </div>
   );
 }

@@ -2,6 +2,7 @@
 
 import { motion } from "framer-motion";
 import { RotateCcw } from "lucide-react";
+import { TiltCard3D } from "@/components/motion/TiltCard3D";
 import {
   ACCENT_OPTIONS,
   DENSITY_OPTIONS,
@@ -10,12 +11,15 @@ import {
   THEME_OPTIONS,
   VIEW_OPTIONS,
 } from "@/lib/design";
+import { DETENTS, SPRINGS, TILT } from "@/lib/motion/motion-tokens";
 import { cn } from "@/lib/utils";
 import { useResumeStore } from "@/store/useResumeStore";
 import type { ViewMode } from "@/types/resume";
 import { Switch } from "@/components/ui/FormControls";
 
-const SPRING = { type: "spring" as const, stiffness: 380, damping: 32, mass: 0.8 };
+const SPRING = SPRINGS.studio;
+const TAP = DETENTS.press;
+const LIFT = DETENTS.hoverSubtle;
 
 function ViewThumb({ view }: { view: ViewMode }) {
   if (view === "editorial") {
@@ -68,44 +72,48 @@ export function DesignDeck() {
           </h2>
           <p className="deck-sub">Changes apply to the live canvas instantly.</p>
         </div>
-        <button
+        <motion.button
           type="button"
           className="deck-reset"
           onClick={resetDesign}
           title="Reset layout settings to the Editorial / Crisp defaults"
+          whileHover={LIFT}
+          whileTap={TAP}
+          transition={DETENTS.transition}
         >
           <RotateCcw size={12} aria-hidden="true" />
           Reset style
-        </button>
+        </motion.button>
       </div>
 
       <div className="view-grid" role="group" aria-label="Resume view mode">
         {VIEW_OPTIONS.map((option) => {
           const active = design.template === option.id;
           return (
-            <button
-              key={option.id}
-              type="button"
-              className={cn("view-card", active && "is-active")}
-              aria-pressed={active}
-              aria-label={`${option.label}: ${option.hint}`}
-              onClick={() => setDesign({ template: option.id })}
-            >
-              {active ? (
-                <motion.span
-                  layoutId="active-view-pill"
-                  className="view-card-active"
-                  transition={SPRING}
-                  aria-hidden="true"
-                />
-              ) : null}
-              <span className="view-card-index">{option.index}</span>
-              <ViewThumb view={option.id} />
-              <span className="view-card-copy">
-                <span className="view-card-name">{option.shortLabel}</span>
-                <span className="view-card-hint">{option.hint}</span>
-              </span>
-            </button>
+            <TiltCard3D key={option.id} className="tilt-card-view" glare>
+              <button
+                type="button"
+                className={cn("view-card", active && "is-active")}
+                aria-pressed={active}
+                aria-label={`${option.label}: ${option.hint}`}
+                onClick={() => setDesign({ template: option.id })}
+              >
+                {active ? (
+                  <motion.span
+                    layoutId="active-view-pill"
+                    className="view-card-active"
+                    transition={SPRING}
+                    aria-hidden="true"
+                  />
+                ) : null}
+                <span className="view-card-index">{option.index}</span>
+                <ViewThumb view={option.id} />
+                <span className="view-card-copy">
+                  <span className="view-card-name">{option.shortLabel}</span>
+                  <span className="view-card-hint">{option.hint}</span>
+                </span>
+              </button>
+            </TiltCard3D>
           );
         })}
       </div>
@@ -118,22 +126,31 @@ export function DesignDeck() {
           {THEME_OPTIONS.map((theme) => {
             const active = design.theme === theme.id;
             return (
-              <button
-                key={theme.id}
-                type="button"
-                className={cn("theme-choice", active && "is-active")}
-                aria-pressed={active}
-                aria-label={`${theme.label} theme: ${theme.hint}`}
-                title={theme.hint}
-                onClick={() => setDesign({ theme: theme.id })}
-              >
-                <span className="theme-swatch" aria-hidden="true">
-                  {theme.swatches.map((swatch, index) => (
-                    <i key={index} style={{ backgroundColor: swatch }} />
-                  ))}
-                </span>
-                <span className="theme-name">{theme.label}</span>
-              </button>
+              <TiltCard3D key={theme.id} className="tilt-card-theme" maxTilt={TILT.themeTiltDeg} lift={1}>
+                <button
+                  type="button"
+                  className={cn("theme-choice", active && "is-active")}
+                  aria-pressed={active}
+                  aria-label={`${theme.label} theme: ${theme.hint}`}
+                  title={theme.hint}
+                  onClick={() => setDesign({ theme: theme.id })}
+                >
+                  {active ? (
+                    <motion.span
+                      layoutId="active-theme-pill"
+                      className="theme-choice-active"
+                      transition={SPRING}
+                      aria-hidden="true"
+                    />
+                  ) : null}
+                  <span className="theme-swatch" aria-hidden="true">
+                    {theme.swatches.map((swatch, index) => (
+                      <i key={index} style={{ backgroundColor: swatch }} />
+                    ))}
+                  </span>
+                  <span className="theme-name">{theme.label}</span>
+                </button>
+              </TiltCard3D>
             );
           })}
         </div>
@@ -148,7 +165,7 @@ export function DesignDeck() {
             {ACCENT_OPTIONS.map((accent) => {
               const active = design.accent === accent.id;
               return (
-                <button
+                <motion.button
                   key={accent.id}
                   type="button"
                   className={cn("accent-choice", active && "is-active")}
@@ -156,10 +173,13 @@ export function DesignDeck() {
                   aria-label={`${accent.label} accent`}
                   title={`${accent.label} accent`}
                   onClick={() => setDesign({ accent: accent.id })}
+                  whileHover={LIFT}
+                  whileTap={TAP}
+                  transition={DETENTS.transition}
                 >
                   <span className="accent-dot" style={{ backgroundColor: accent.screenHex }} aria-hidden="true" />
                   <span className="accent-name">{accent.label}</span>
-                </button>
+                </motion.button>
               );
             })}
           </div>

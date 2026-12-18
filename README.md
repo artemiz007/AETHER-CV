@@ -20,7 +20,9 @@ A futuristic, telemetry-driven resume studio. Edit on the left, watch the live r
 - **JSON import / export** — export your resume, design, and target job description as a versioned backup, and import it back with strict validation. Import also accepts a bare snapshot or bare resume data, and rejected files get a specific reason: the exact field and expected type or the JSON error location. **[JSON Resume](https://jsonresume.org) documents** (`basics`, `work`, `education`, `skills`, `languages`, `projects`) are converted automatically and opened in the review dialog before anything changes.
 - **PDF, Word (.docx), and text import** — pick a PDF, a Word `.docx`, or a `.txt`/`.md` resume and the browser extracts its text, maps it heuristically into profile, summary, experience, education, skills, projects, and impact metrics, and opens a **review dialog** showing exactly what was read (plus notes on anything uncertain) before you replace your content. Layout settings and the target job description are kept.
 - **Intro and About overlays** — a greeting screen appears on the first visit (replay it from the brand mark or the About dialog), and an About dialog covers the project, the developer's bio and stack, and links to the developer's portfolio.
-- **Print / Save PDF** — a dedicated print stylesheet renders the crisp Editorial layout on white paper with clean page breaks, whatever theme you are using on screen.
+- **Motion and 3D depth** — a spring-based motion system built on Framer Motion: a boot curtain with staggered startup steps, a multi-layer parallax backdrop behind a flat canvas, pointer-tracking 3D tilt cards with specular glare (limited to ±5°), 3D flip transitions between the three layouts, spring-detent controls, and shared-layout indicators. All of it honours `prefers-reduced-motion` and switches off for touch/coarse pointers.
+- **Editor ↔ preview sync** — the accordion you open or focus is outlined on the live resume, and the canvas scrolls that block into view without moving focus out of the editor.
+- **Print / Save PDF** — a dedicated print stylesheet renders the crisp Editorial layout on white paper with clean page breaks, whatever theme you are using on screen. Every transform, perspective and transition is reset for print, and the decorative layers are removed.
 - **Private by default** — no account, no backend, no analytics. State is persisted to `localStorage` under `aether-cv-v1`.
 
 ## Importing resumes
@@ -42,6 +44,37 @@ Known limits: multi-column layouts are read in text-extraction order, which can 
 Next.js 15 (App Router, static export) · React 19 · TypeScript · Tailwind CSS with hand-written design tokens · Framer Motion · Zustand (with `persist`) · lucide-react · pdf.js (`pdfjs-dist`) · Mammoth.
 
 Greeting and About overlays are ordinary React components (`src/components/ui/IntroScreen.tsx`, `AboutDialog.tsx`); the first-visit flag is stored in `localStorage` under `aether-cv-intro-v1`.
+
+## Motion and depth system
+
+Everything that moves is tuned from one typed file, [`src/lib/motion/motion-tokens.ts`](src/lib/motion/motion-tokens.ts):
+
+| Token | Where to tune | Current values |
+| --- | --- | --- |
+| `SPRINGS` | Feel of shared-layout pills, cards and accordion reordering | `snappy` 520/34/0.65, `studio` 380/32/0.8 (default), `gentle` 170/24/1, `detent` 700/30/0.55 (stiffness/damping/mass) |
+| `EASINGS` | Entrances and exits of panels, boot, overlays | `out` `[0.22, 1, 0.36, 1]`, `in` `[0.4, 0, 1, 1]`, `inOut` |
+| `DURATIONS` | Fades and reveals | `instant` 0.12s, `quick` 0.2s, `base` 0.32s, `slow` 0.46s, `exit` 0.24s |
+| `STAGGER` | Cascade of lists, intro highlights, boot steps | `micro` 0.025s, `tight` 0.045s, `base` 0.085s |
+| `TILT` | Card tilt ceiling, spring, glare, hover/press scale | `maxTiltDeg: 5`, `perspective: 1400`, theme cards 3.5°, spring 260/22/0.55 |
+| `SPATIAL` | Backdrop depth and parallax travel | `perspective: 1400`, spring 60/20/0.9, layer travel aura 6px / beams 12px / grid 20px |
+| `DETENTS` | Button hover/press scale | press `0.96`, hover `1.025`, subtle `1.012` |
+
+The building blocks live in `src/components/motion/`:
+
+- **`MotionProvider.tsx`** — studio-level context holding the section currently being edited (`useStudioMotion()`), so the editor and the preview stay in sync.
+- **`TiltCard3D.tsx`** — `useMotionValue` → `useSpring` → `useTransform` on `rotateX`/`rotateY`, clamped to `maxTiltDeg` (5°). Optional glare layer follows the pointer. It returns to rest when the pointer leaves, never runs for reduced motion, touch, or coarse pointers, and keeps `will-change` only during the hover gesture. Used on the layout and theme preview cards and the ATS score card — never on inputs or the resume sheet.
+- **`SpatialStage.tsx`** — a `perspective: 1400px` stage with an `isolation: isolate` stacking context: decorative aura, blueprint grid and light-beam layers sit at `z-index: 0` and drift a few pixels with the pointer (`usePointerParallax()`), while content sits flat at `z-index: 1`. Modals, toasts and the intro are rendered outside the stage, so no decorative layer can cover a dialog or field.
+- **`StudioTransition.tsx`** — wrappers around `AnimatePresence`: `mode="popLayout"` for tab panels and list items (an item being removed is pinned in place while its siblings glide up), `mode="wait"` for panel swaps, and an opacity-only crossfade for the boot → studio handoff.
+
+Where each effect is used:
+
+- **Boot** (`BootScreen.tsx`): four staggered startup steps, an ambient aura and a slowly drifting grid, then a crossfade into the studio. The curtain is held for 560 ms so the steps can be read — skipped when reduced motion is set.
+- **Layout switches** (`ResumeSheet.tsx`): the outgoing layout tips away and the incoming one swings in along the Y axis (26° hinge, 1400px perspective, 0.46s in / 0.18s out). At rest the frame has no transform, so the paper stays crisp. Direction follows the layout order (Editorial → Chronicle → Matrix).
+- **Shared-layout indicators**: `editor-tab-pill`, `active-view-pill`, `active-theme-pill`, `active-density-pill`, `active-paper-pill`, `mobile-pane-pill`, `canvas-view-pill`, plus the `exec-section-*`, `chron-section-*`, `matrix-cell-*`, `*-metric-*` and `*-skill-*` pills inside the resume.
+- **Lists**: adding, removing and reordering experience, bullets, education, projects, metrics and skills uses `popLayout` + `layout="position"` so neighbours close the gap immediately.
+- **Editor ↔ preview sync**: opening or focusing an accordion highlights the matching block on the sheet (drawn with an outline only — no layout, spacing or pagination change) and scrolls it into view. Print output never receives the highlight.
+
+Guardrails: only `transform`, `opacity` and `outline-color` are animated; hooks, media queries and listeners run inside effects only (server-rendered HTML matches the first client render); `<MotionConfig reducedMotion="user">` wraps the app and the tilt/parallax hooks also check `useReducedMotion()` and `(hover: hover) and (pointer: fine)`. In `@media print`, `.print-document` and all of its descendants get `transform: none`, `perspective: none`, `transition-duration: 0ms` and `animation: none`, and the boot screen, spatial backdrop and glare layers are hidden.
 
 ## Getting started
 
@@ -71,8 +104,10 @@ src/
   components/
     editor/            accordion forms, ATS panel, design deck, enhance modal
     canvas/            resume sheet, toolbar, print document, three views
-    ui/                modal, toasts, form controls, confirm dialog, primitives
+    motion/            MotionProvider, TiltCard3D, SpatialStage, StudioTransition
+    ui/                modal, toasts, form controls, confirm dialog, boot + intro, primitives
   lib/                 ATS analyzer, validation, sample data, display helpers
+    motion/            motion-tokens.ts — springs, easings, durations, stagger, tilt/spatial limits
   store/               Zustand store with localStorage persistence
   types/               shared resume and design types
   worker.ts            optional thin Worker serving the static export

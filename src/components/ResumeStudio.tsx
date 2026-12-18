@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { MotionConfig, motion } from "framer-motion";
 import { Eye, PenLine } from "lucide-react";
 import { CanvasPane } from "@/components/canvas/CanvasPane";
@@ -8,6 +8,9 @@ import { PrintResume } from "@/components/canvas/PrintResume";
 import { EditorPane, type EditorTab } from "@/components/editor/EditorPane";
 import { EnhanceModal } from "@/components/editor/EnhanceModal";
 import { ImportPreviewModal } from "@/components/editor/ImportPreviewModal";
+import { MotionProvider } from "@/components/motion/MotionProvider";
+import { SpatialStage } from "@/components/motion/SpatialStage";
+import { StudioTransition } from "@/components/motion/StudioTransition";
 import { TopBar } from "@/components/TopBar";
 import { AboutDialog } from "@/components/ui/AboutDialog";
 import { BootScreen } from "@/components/ui/BootScreen";
@@ -17,11 +20,14 @@ import { Toast } from "@/components/ui/Toast";
 import { analyzeResume } from "@/lib/atsAnalyzer";
 import { countWords, getAllBullets } from "@/lib/resumeDisplay";
 import type { ImportSource, ParsedResume } from "@/lib/resumeTextParser";
+import { DURATIONS, EASINGS, SPATIAL, SPRINGS } from "@/lib/motion/motion-tokens";
 import { cn } from "@/lib/utils";
 import { useResumeStore } from "@/store/useResumeStore";
-import type { EnhanceRequest, ResumeData, ToastMessage, ToastTone } from "@/types/resume";
+import type { EnhanceRequest, ResumeData, SectionId, ToastMessage, ToastTone } from "@/types/resume";
 
-const SPRING = { type: "spring" as const, stiffness: 380, damping: 32, mass: 0.8 };
+const SPRING = SPRINGS.studio;
+/** Minimum time the boot curtain stays up so its staggered steps can be read (skipped for reduced motion). */
+const MIN_BOOT_MS = 560;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // The intro greeting is shown on a visitor's first visit and can be replayed from the brand or the About dialog.
 const INTRO_STORAGE_KEY = "aether-cv-intro-v1";
@@ -64,6 +70,7 @@ function Workspace() {
 
   const [editorTab, setEditorTab] = useState<EditorTab>("content");
   const [mobilePane, setMobilePane] = useState<"editor" | "preview">("editor");
+  const [sectionFocus, setSectionFocus] = useState<SectionId | null>(null);
   const [enhanceRequest, setEnhanceRequest] = useState<EnhanceRequest | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
   const [importPreview, setImportPreview] = useState<{
@@ -191,12 +198,14 @@ function Workspace() {
         />
 
         <div className="mobile-switch" role="tablist" aria-label="Workspace pane">
-          <button
+          <motion.button
             type="button"
             role="tab"
             aria-selected={mobilePane === "editor"}
             className={cn("mobile-switch-btn", mobilePane === "editor" && "is-active")}
             onClick={() => setMobilePane("editor")}
+            whileTap={{ scale: 0.96 }}
+            transition={SPRING}
           >
             {mobilePane === "editor" ? (
               <motion.span
@@ -208,13 +217,15 @@ function Workspace() {
             ) : null}
             <PenLine size={14} aria-hidden="true" />
             <span>Editor</span>
-          </button>
-          <button
+          </motion.button>
+          <motion.button
             type="button"
             role="tab"
             aria-selected={mobilePane === "preview"}
             className={cn("mobile-switch-btn", mobilePane === "preview" && "is-active")}
             onClick={() => setMobilePane("preview")}
+            whileTap={{ scale: 0.96 }}
+            transition={SPRING}
           >
             {mobilePane === "preview" ? (
               <motion.span
@@ -227,10 +238,10 @@ function Workspace() {
             <Eye size={14} aria-hidden="true" />
             <span>Live preview</span>
             <span className="mobile-switch-score">{report.overall}</span>
-          </button>
+          </motion.button>
         </div>
 
-        <div className="workspace">
+        <SpatialStage className="workspace-stage" contentClassName="workspace" perspective={SPATIAL.perspective}>
           <div
             className={cn(
               "workspace-pane editor-slot",
@@ -245,6 +256,8 @@ function Workspace() {
               onLoadSample={handleLoadSample}
               onRequestClear={() => setConfirmClear(true)}
               onNotify={notify}
+              activeSection={sectionFocus}
+              onActiveSectionChange={setSectionFocus}
             />
           </div>
           <div
@@ -255,7 +268,7 @@ function Workspace() {
           >
             <CanvasPane data={data} design={design} />
           </div>
-        </div>
+        </SpatialStage>
 
         <Toast toast={toast} onDismiss={() => setToast(null)} />
       </div>
@@ -299,22 +312,71 @@ function Workspace() {
 
 export default function ResumeStudio() {
   const [hydrated, setHydrated] = useState(false);
+  const [settled, setSettled] = useState(false);
 
   useEffect(() => {
     let active = true;
+    // Keep the boot curtain up briefly so its staggered steps settle, unless the
+    // visitor prefers reduced motion — then the studio appears as soon as it is ready.
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let holdTimer: number | null = null;
+    if (reduceMotion) {
+      setSettled(true);
+    } else {
+      holdTimer = window.setTimeout(() => {
+        if (active) setSettled(true);
+      }, MIN_BOOT_MS);
+    }
+
     Promise.resolve(useResumeStore.persist.rehydrate())
       .catch(() => undefined)
       .finally(() => {
         if (active) setHydrated(true);
       });
+
     return () => {
       active = false;
+      if (holdTimer !== null) window.clearTimeout(holdTimer);
     };
   }, []);
 
+  const ready = hydrated && settled;
+
   return (
-    <MotionConfig reducedMotion="user">
-      {hydrated ? <Workspace /> : <BootScreen />}
-    </MotionConfig>
+    <MotionProvider>
+      <MotionConfig reducedMotion="user">
+        <div className="studio-root">
+          {/* `initial` lets the boot curtain's staggered steps play on first load;
+              the default (off) keeps the studio itself from replaying entrances. */}
+          <StudioTransition variant="wait" initial>
+            {ready ? (
+              <StudioSwap key="workspace">
+                <Workspace />
+              </StudioSwap>
+            ) : (
+              <BootScreen key="boot" />
+            )}
+          </StudioTransition>
+        </div>
+      </MotionConfig>
+    </MotionProvider>
+  );
+}
+
+/**
+ * Crossfade wrapper between the boot curtain and the studio. Opacity only:
+ * a transform here would briefly become the containing block for the intro
+ * and modal overlays that render inside the workspace.
+ */
+function StudioSwap({ children }: { children: ReactNode }) {
+  return (
+    <motion.div
+      className="studio-swap"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1, transition: { duration: DURATIONS.slow, ease: EASINGS.out } }}
+      exit={{ opacity: 0, transition: { duration: DURATIONS.exit, ease: EASINGS.in } }}
+    >
+      {children}
+    </motion.div>
   );
 }

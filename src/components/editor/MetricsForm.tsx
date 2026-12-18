@@ -4,11 +4,13 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Plus, Trash2 } from "lucide-react";
 import { TextField } from "@/components/ui/FormControls";
 import { TEXT_LIMITS } from "@/lib/design";
+import { DETENTS, LIST_ITEM, SPRINGS } from "@/lib/motion/motion-tokens";
 import { useResumeStore } from "@/store/useResumeStore";
 import type { MetricItem } from "@/types/resume";
 import type { DeleteRequest } from "./deleteRequest";
 
-const SPRING = { type: "spring" as const, stiffness: 380, damping: 32, mass: 0.8 };
+const SPRING = SPRINGS.studio;
+const TAP = { scale: 0.96 };
 
 export function MetricsForm({
   onRequestDelete,
@@ -41,7 +43,7 @@ export function MetricsForm({
         </div>
       ) : null}
 
-      <AnimatePresence initial={false}>
+      <AnimatePresence mode="popLayout" initial={false}>
         {metrics.map((metric, index) => {
           const label = metric.label.trim() || "Untitled metric";
           return (
@@ -49,10 +51,10 @@ export function MetricsForm({
               key={metric.id}
               layout="position"
               className="item-card metric-card"
-              initial={{ opacity: 0, y: -10, scale: 0.985 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, x: 20, scale: 0.97, transition: { duration: 0.16 } }}
-              transition={SPRING}
+              variants={LIST_ITEM}
+              initial="initial"
+              animate="animate"
+              exit="exit"
             >
               <header className="item-head">
                 <span className="item-index">{String(index + 1).padStart(2, "0")}</span>
@@ -108,10 +110,16 @@ export function MetricsForm({
         })}
       </AnimatePresence>
 
-      <button type="button" className="btn btn-outline add-entry-btn" onClick={addMetric}>
+      <motion.button
+        type="button"
+        className="btn btn-outline add-entry-btn"
+        onClick={addMetric}
+        whileTap={TAP}
+        transition={DETENTS.transition}
+      >
         <Plus size={15} aria-hidden="true" />
         Add metric
-      </button>
+      </motion.button>
     </div>
   );
 }

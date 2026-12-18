@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   Trash2,
 } from "lucide-react";
+import { StudioPanel, StudioTransition } from "@/components/motion/StudioTransition";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { AtsPanel } from "@/components/editor/AtsPanel";
 import { DesignDeck } from "@/components/editor/DesignDeck";
@@ -25,6 +26,7 @@ import { SkillsForm } from "@/components/editor/SkillsForm";
 import { SummaryForm } from "@/components/editor/SummaryForm";
 import type { DeleteRequest } from "@/components/editor/deleteRequest";
 import { SECTION_META } from "@/lib/design";
+import { DURATIONS, DETENTS, EASINGS, SPRINGS } from "@/lib/motion/motion-tokens";
 import { countWords, isSectionEmpty } from "@/lib/resumeDisplay";
 import { cn, truncate } from "@/lib/utils";
 import { useResumeStore } from "@/store/useResumeStore";
@@ -37,7 +39,8 @@ import type {
   ToastTone,
 } from "@/types/resume";
 
-const SPRING = { type: "spring" as const, stiffness: 380, damping: 32, mass: 0.8 };
+const SPRING = SPRINGS.studio;
+const TAP = { scale: 0.96 };
 
 type AccordionId = "identity" | SectionId;
 export type EditorTab = "content" | "ats";
@@ -99,6 +102,8 @@ export function EditorPane({
   onLoadSample,
   onRequestClear,
   onNotify,
+  activeSection,
+  onActiveSectionChange,
 }: {
   activeTab: EditorTab;
   onTabChange: (tab: EditorTab) => void;
@@ -107,6 +112,9 @@ export function EditorPane({
   onLoadSample: () => void;
   onRequestClear: () => void;
   onNotify: (message: string, tone?: ToastTone) => void;
+  /** Section highlighted on the live preview (owned by the workspace). */
+  activeSection: SectionId | null;
+  onActiveSectionChange: (section: SectionId | null) => void;
 }) {
   const data = useResumeStore((state) => state.data);
   const moveSection = useResumeStore((state) => state.moveSection);
@@ -122,14 +130,31 @@ export function EditorPane({
 
   const orderedAccordions: AccordionId[] = ["identity", ...data.sectionOrder];
 
-  const toggleAccordion = useCallback((id: AccordionId) => {
-    setOpenSections((previous) => {
-      const next = new Set(previous);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  }, []);
+  const toggleAccordion = useCallback(
+    (id: AccordionId) => {
+      const willOpen = !openSections.has(id);
+      setOpenSections((previous) => {
+        const next = new Set(previous);
+        if (next.has(id)) next.delete(id);
+        else next.add(id);
+        return next;
+      });
+      // Mirror the section being worked on onto the live preview ("identity" has no preview block).
+      if (id === "identity") return;
+      if (willOpen) onActiveSectionChange(id);
+      else if (activeSection === id) onActiveSectionChange(null);
+    },
+    [openSections, activeSection, onActiveSectionChange],
+  );
+
+  /** ATS tab has no preview counterpart, so leaving Content clears the highlight. */
+  const handleTabChange = useCallback(
+    (tab: EditorTab) => {
+      if (tab === "ats") onActiveSectionChange(null);
+      onTabChange(tab);
+    },
+    [onTabChange, onActiveSectionChange],
+  );
 
   useEffect(() => {
     if (scrollRef.current) scrollRef.current.scrollTop = 0;
@@ -143,7 +168,7 @@ export function EditorPane({
     let nextTab: EditorTab = activeTab;
     if (event.key === "ArrowLeft" || event.key === "Home") nextTab = "content";
     if (event.key === "ArrowRight" || event.key === "End") nextTab = "ats";
-    onTabChange(nextTab);
+    handleTabChange(nextTab);
     (nextTab === "content" ? contentTabRef : atsTabRef).current?.focus();
   };
 
@@ -154,6 +179,7 @@ export function EditorPane({
       onNotify("Section shown again so you can edit it.", "info");
     }
     setOpenSections((previous) => new Set(previous).add(target.section));
+    onActiveSectionChange(target.section);
     onTabChange("content");
 
     const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -209,7 +235,7 @@ export function EditorPane({
   return (
     <div className="editor-pane">
       <div className="editor-tabs" role="tablist" aria-label="Editor views" onKeyDown={handleTabKeyDown}>
-        <button
+        <motion.button
           ref={contentTabRef}
           type="button"
           role="tab"
@@ -218,7 +244,9 @@ export function EditorPane({
           aria-selected={activeTab === "content"}
           aria-controls="editor-panel-content"
           tabIndex={activeTab === "content" ? 0 : -1}
-          onClick={() => onTabChange("content")}
+          onClick={() => handleTabChange("content")}
+          whileTap={TAP}
+          transition={DETENTS.transition}
         >
           {activeTab === "content" ? (
             <motion.span
@@ -230,8 +258,8 @@ export function EditorPane({
           ) : null}
           <Rows3 size={14} aria-hidden="true" />
           <span className="editor-tab-text">Content</span>
-        </button>
-        <button
+        </motion.button>
+        <motion.button
           ref={atsTabRef}
           type="button"
           role="tab"
@@ -240,7 +268,9 @@ export function EditorPane({
           aria-selected={activeTab === "ats"}
           aria-controls="editor-panel-ats"
           tabIndex={activeTab === "ats" ? 0 : -1}
-          onClick={() => onTabChange("ats")}
+          onClick={() => handleTabChange("ats")}
+          whileTap={TAP}
+          transition={DETENTS.transition}
         >
           {activeTab === "ats" ? (
             <motion.span
@@ -255,20 +285,19 @@ export function EditorPane({
           <span className="tab-score" aria-label={`ATS readiness ${report.overall} out of 100`}>
             {report.overall}
           </span>
-        </button>
+        </motion.button>
       </div>
 
       <div className="editor-scroll" ref={scrollRef}>
+        {/* popLayout: the leaving tab panel pops out of the flow while the new one settles in. */}
+        <StudioTransition variant="popLayout">
         {activeTab === "content" ? (
-          <motion.div
+          <StudioPanel
             key="content"
             id="editor-panel-content"
             role="tabpanel"
-            aria-labelledby="editor-tab-content"
+            labelledBy="editor-tab-content"
             className="editor-panel"
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
           >
             <DesignDeck />
 
@@ -280,21 +309,28 @@ export function EditorPane({
                 </p>
               </div>
               {openSections.size > 0 ? (
-                <button
+                <motion.button
                   type="button"
                   className="ats-text-btn"
-                  onClick={() => setOpenSections(new Set())}
+                  onClick={() => {
+                    setOpenSections(new Set());
+                    onActiveSectionChange(null);
+                  }}
+                  whileTap={TAP}
+                  transition={DETENTS.transition}
                 >
                   Collapse all
-                </button>
+                </motion.button>
               ) : (
-                <button
+                <motion.button
                   type="button"
                   className="ats-text-btn"
                   onClick={() => setOpenSections(new Set(orderedAccordions))}
+                  whileTap={TAP}
+                  transition={DETENTS.transition}
                 >
                   Expand all
-                </button>
+                </motion.button>
               )}
             </div>
 
@@ -312,17 +348,26 @@ export function EditorPane({
                 const canMoveUp = !isIdentity && sectionIndex > 0;
                 const canMoveDown = !isIdentity && sectionIndex < data.sectionOrder.length - 1;
 
+                const highlighted = !isIdentity && activeSection === id;
+
                 return (
                   <motion.section
                     key={id}
                     layout="position"
+                    data-section={id}
                     className={cn(
-                      "accordion",
+                      "accordion-card",
                       open && "is-open",
-                      hidden && "is-hidden",
-                      empty && "is-empty",
+                      hidden && "is-hidden-section",
+                      empty && "is-empty-section",
+                      highlighted && "is-active",
                     )}
                     transition={SPRING}
+                    onFocusCapture={() => {
+                      // Focusing any field inside an open accordion highlights its block on the canvas.
+                      // This only writes to the preview; focus stays exactly where the visitor put it.
+                      if (open && !isIdentity && activeSection !== id) onActiveSectionChange(id);
+                    }}
                   >
                     <div className="accordion-head">
                       <button
@@ -344,7 +389,7 @@ export function EditorPane({
                         <motion.span
                           className="accordion-chevron"
                           animate={{ rotate: open ? 180 : 0 }}
-                          transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                          transition={{ duration: DURATIONS.quick + 0.04, ease: EASINGS.out }}
                           aria-hidden="true"
                         >
                           <ChevronDown size={15} />
@@ -353,27 +398,31 @@ export function EditorPane({
 
                       {!isIdentity ? (
                         <div className="accordion-actions" role="group" aria-label={`${label} section controls`}>
-                          <button
+                          <motion.button
                             type="button"
                             className="icon-btn icon-btn-xs"
                             disabled={!canMoveUp}
                             onClick={() => moveSection(id, -1)}
                             aria-label={`Move ${label} section up`}
                             title="Move section up"
+                            whileTap={canMoveUp ? TAP : undefined}
+                            transition={DETENTS.transition}
                           >
                             <ArrowUp size={13} aria-hidden="true" />
-                          </button>
-                          <button
+                          </motion.button>
+                          <motion.button
                             type="button"
                             className="icon-btn icon-btn-xs"
                             disabled={!canMoveDown}
                             onClick={() => moveSection(id, 1)}
                             aria-label={`Move ${label} section down`}
                             title="Move section down"
+                            whileTap={canMoveDown ? TAP : undefined}
+                            transition={DETENTS.transition}
                           >
                             <ArrowDown size={13} aria-hidden="true" />
-                          </button>
-                          <button
+                          </motion.button>
+                          <motion.button
                             type="button"
                             className={cn("icon-btn icon-btn-xs", hidden && "is-toggled")}
                             disabled={id === "experience"}
@@ -395,7 +444,7 @@ export function EditorPane({
                             }
                           >
                             {hidden ? <EyeOff size={13} aria-hidden="true" /> : <Eye size={13} aria-hidden="true" />}
-                          </button>
+                          </motion.button>
                         </div>
                       ) : null}
                     </div>
@@ -412,8 +461,8 @@ export function EditorPane({
                           animate={{ height: "auto", opacity: 1 }}
                           exit={{ height: 0, opacity: 0 }}
                           transition={{
-                            height: { duration: 0.28, ease: [0.22, 1, 0.36, 1] },
-                            opacity: { duration: 0.2 },
+                            height: { duration: DURATIONS.base - 0.04, ease: EASINGS.out },
+                            opacity: { duration: DURATIONS.quick },
                           }}
                         >
                           <div className="accordion-inner">{renderAccordionBody(id)}</div>
@@ -424,21 +473,19 @@ export function EditorPane({
                 );
               })}
             </div>
-          </motion.div>
+          </StudioPanel>
         ) : (
-          <motion.div
+          <StudioPanel
             key="ats"
             id="editor-panel-ats"
             role="tabpanel"
-            aria-labelledby="editor-tab-ats"
+            labelledBy="editor-tab-ats"
             className="editor-panel"
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
           >
             <AtsPanel report={report} onNavigate={handleNavigateIssue} onNotify={onNotify} />
-          </motion.div>
+          </StudioPanel>
         )}
+        </StudioTransition>
       </div>
 
       <footer className="editor-footer">
@@ -447,14 +494,26 @@ export function EditorPane({
           Saved locally
         </span>
         <div className="footer-actions">
-          <button type="button" className="btn btn-ghost btn-sm" onClick={onLoadSample}>
+          <motion.button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={onLoadSample}
+            whileTap={TAP}
+            transition={DETENTS.transition}
+          >
             <RefreshCw size={13} aria-hidden="true" />
             Load sample
-          </button>
-          <button type="button" className="btn btn-ghost btn-sm footer-danger" onClick={onRequestClear}>
+          </motion.button>
+          <motion.button
+            type="button"
+            className="btn btn-ghost btn-sm footer-danger"
+            onClick={onRequestClear}
+            whileTap={TAP}
+            transition={DETENTS.transition}
+          >
             <Trash2 size={13} aria-hidden="true" />
             Clear all
-          </button>
+          </motion.button>
         </div>
       </footer>
 

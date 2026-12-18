@@ -220,6 +220,26 @@
 
 .rv-section {
   margin-top: var(--gap);
+  outline: 1.5px solid transparent;
+  outline-offset: 6px;
+  border-radius: 6px;
+  transition: outline-color 0.24s ease;
+}
+
+/* Editor ↔ preview sync: the block matching the accordion being edited.
+   Only the outline colour changes; glyphs, spacing and pagination are untouched. */
+.resume-sheet .rv-section[data-active="true"] {
+  outline-color: rgba(56, 189, 248, 0.62);
+}
+
+.resume-sheet .mx-cell {
+  outline: 1.5px solid transparent;
+  outline-offset: 3px;
+  transition: outline-color 0.24s ease;
+}
+
+.resume-sheet .mx-cell[data-active="true"] {
+  outline-color: rgba(56, 189, 248, 0.62);
 }
 
 .rv-section:first-of-type {
@@ -1087,12 +1107,36 @@
   .modal-backdrop,
   .toast-region,
   .intro-screen,
-  .page-guide {
+  .page-guide,
+  .boot,
+  .spatial-stage,
+  .spatial-backdrop,
+  .tilt-glare {
     display: none !important;
   }
 
   .print-document {
     display: block !important;
+  }
+
+  /* Print / Save as PDF is always flat and crisp: no transitions, no
+     perspective, no transforms on any printed element (pseudo-element
+     markers such as the diamond bullets keep their rotation). */
+  .print-document,
+  .print-document * {
+    perspective: none !important;
+    transform: none !important;
+    transform-style: flat !important;
+    transition-duration: 0ms !important;
+    transition-delay: 0s !important;
+    animation: none !important;
+    will-change: auto !important;
+  }
+
+  .print-document .resume-sheet,
+  .print-document .rv-section,
+  .print-document .mx-cell {
+    outline: none !important;
   }
 
   .print-document .resume-sheet {

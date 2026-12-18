@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState, type ChangeEvent } from "react";
+import { motion } from "framer-motion";
 import { Download, Info, LoaderCircle, Printer, Upload } from "lucide-react";
 import { BrandMark } from "@/components/ui/BrandMark";
 import { APP_NAME, APP_VERSION, SCHEMA_VERSION } from "@/lib/design";
@@ -13,6 +14,7 @@ import {
 } from "@/lib/fileText";
 import { parseResumeText, ResumeTextError, type ImportSource, type ParsedResume } from "@/lib/resumeTextParser";
 import { convertJsonResume, isJsonResumeDocument } from "@/lib/jsonResume";
+import { DETENTS, SPRINGS } from "@/lib/motion/motion-tokens";
 import { formatCount, isoDateStamp, slugify } from "@/lib/utils";
 import { useResumeStore } from "@/store/useResumeStore";
 import type { AtsReport, ResumeData, ToastTone } from "@/types/resume";
@@ -209,12 +211,15 @@ export function TopBar({
 
   return (
     <header className="topbar">
-      <button
+      <motion.button
         type="button"
         className="brand brand-btn"
         onClick={onOpenIntro}
         aria-label={`${APP_NAME}, version ${APP_VERSION}. Open the intro screen.`}
         title="Open the intro screen"
+        whileHover={DETENTS.hoverSubtle}
+        whileTap={DETENTS.press}
+        transition={SPRINGS.snappy}
       >
         <BrandMark size={30} />
         <span className="brand-copy">
@@ -225,7 +230,7 @@ export function TopBar({
             Resume studio · v{APP_VERSION}
           </span>
         </span>
-      </button>
+      </motion.button>
 
       <div className="telemetry" role="group" aria-label="Resume telemetry">
         <div className="telemetry-item telemetry-secondary" title="Words in the resume document">
@@ -256,8 +261,11 @@ export function TopBar({
       </div>
 
       <div className="top-actions" role="group" aria-label="Resume file actions">
-        <button
+        <motion.button
           type="button"
+          whileHover={DETENTS.hoverSubtle}
+          whileTap={DETENTS.press}
+          transition={SPRINGS.detent}
           className="btn btn-ghost top-icon-btn"
           onClick={() => fileInputRef.current?.click()}
           disabled={importing}
@@ -271,9 +279,12 @@ export function TopBar({
             <Upload size={15} aria-hidden="true" />
           )}
           <span className="top-btn-label">{importing ? "Reading…" : "Import"}</span>
-        </button>
-        <button
+        </motion.button>
+        <motion.button
           type="button"
+          whileHover={DETENTS.hoverSubtle}
+          whileTap={DETENTS.press}
+          transition={SPRINGS.detent}
           className="btn btn-ghost top-icon-btn"
           onClick={handleExport}
           aria-label="Export resume as JSON"
@@ -281,9 +292,12 @@ export function TopBar({
         >
           <Download size={15} aria-hidden="true" />
           <span className="top-btn-label">Export</span>
-        </button>
-        <button
+        </motion.button>
+        <motion.button
           type="button"
+          whileHover={DETENTS.hoverSubtle}
+          whileTap={DETENTS.press}
+          transition={SPRINGS.detent}
           className="btn btn-ghost top-icon-btn"
           onClick={onOpenAbout}
           aria-label="About AETHER CV and the developer"
@@ -291,17 +305,20 @@ export function TopBar({
         >
           <Info size={15} aria-hidden="true" />
           <span className="top-btn-label">About</span>
-        </button>
-        <button
+        </motion.button>
+        <motion.button
           type="button"
           className="btn btn-primary top-print-btn"
           onClick={onPrint}
+          whileHover={DETENTS.hover}
+          whileTap={DETENTS.press}
+          transition={SPRINGS.detent}
           aria-label="Print or save as PDF"
           title="Print or save as PDF"
         >
           <Printer size={15} aria-hidden="true" />
           <span className="top-print-label">Print / Save PDF</span>
-        </button>
+        </motion.button>
       </div>
 
       <input

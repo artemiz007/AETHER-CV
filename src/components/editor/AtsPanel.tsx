@@ -3,8 +3,10 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { Check, Minus, ShieldCheck, Sparkles } from "lucide-react";
+import { TiltCard3D } from "@/components/motion/TiltCard3D";
 import { SAMPLE_JOB_DESCRIPTION } from "@/lib/sampleResume";
 import { TEXT_LIMITS } from "@/lib/design";
+import { DURATIONS, EASINGS } from "@/lib/motion/motion-tokens";
 import { countWords } from "@/lib/resumeDisplay";
 import { cn } from "@/lib/utils";
 import { useResumeStore } from "@/store/useResumeStore";
@@ -55,6 +57,7 @@ export function AtsPanel({
 
   return (
     <div className="ats-panel">
+      <TiltCard3D className="tilt-card-score" glare>
       <section className="ats-card score-card" aria-labelledby="ats-score-title">
         <div className="score-main">
           <div className="score-ring-wrap">
@@ -89,7 +92,7 @@ export function AtsPanel({
                 strokeDasharray={RING_CIRCUMFERENCE}
                 initial={false}
                 animate={{ strokeDashoffset: dashOffset }}
-                transition={{ duration: 0.75, ease: [0.22, 1, 0.36, 1] }}
+                transition={{ duration: DURATIONS.slow + 0.3, ease: EASINGS.out }}
                 transform="rotate(-90 44 44)"
               />
             </svg>
@@ -115,6 +118,7 @@ export function AtsPanel({
           <span>Weighted from impact, verbs, contact, keywords, and clarity.</span>
         </div>
       </section>
+      </TiltCard3D>
 
       <section className="ats-card readability-card" aria-label="Readability index">
         <div className="readability-score">

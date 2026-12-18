@@ -6,6 +6,7 @@ import { Check, RefreshCw, WandSparkles } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { ENHANCER_ENGINE, enhanceBullet, type BulletSuggestion } from "@/lib/aiService";
 import { cn } from "@/lib/utils";
+import { SPRINGS, STAGGER } from "@/lib/motion/motion-tokens";
 import type { EnhanceRequest } from "@/types/resume";
 
 export function EnhanceModal({
@@ -154,13 +155,7 @@ export function EnhanceModal({
                     onClick={() => setSelectedId(suggestion.id)}
                     initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
-                    transition={{
-                      type: "spring",
-                      stiffness: 380,
-                      damping: 32,
-                      mass: 0.8,
-                      delay: index * 0.05,
-                    }}
+                    transition={{ ...SPRINGS.studio, delay: index * STAGGER.tight }}
                   >
                     <span className="suggestion-radio" aria-hidden="true">
                       {active ? <span className="suggestion-radio-dot" /> : null}

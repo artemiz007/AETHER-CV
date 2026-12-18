@@ -4,11 +4,13 @@ import { useState, type FormEvent } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { SKILL_CATEGORIES } from "@/lib/design";
+import { DETENTS, LIST_ROW, SPRINGS } from "@/lib/motion/motion-tokens";
 import { useResumeStore } from "@/store/useResumeStore";
 import type { SkillCategory, SkillItem, ToastTone } from "@/types/resume";
 import type { DeleteRequest } from "./deleteRequest";
 
-const SPRING = { type: "spring" as const, stiffness: 380, damping: 32, mass: 0.8 };
+const SPRING = SPRINGS.studio;
+const TAP = { scale: 0.96 };
 
 export function SkillsForm({
   onRequestDelete,
@@ -74,14 +76,16 @@ export function SkillsForm({
             </option>
           ))}
         </select>
-        <button
+        <motion.button
           type="submit"
           className="btn btn-outline btn-sm skill-add-btn"
           disabled={!name.trim()}
+          whileTap={name.trim() ? TAP : undefined}
+          transition={DETENTS.transition}
         >
           <Plus size={14} aria-hidden="true" />
           Add
-        </button>
+        </motion.button>
       </form>
       <p className="skills-hint">
         Order follows the list. Grouping is automatic, so keep related skills together for a
@@ -98,16 +102,16 @@ export function SkillsForm({
         </div>
       ) : (
         <ul className="skill-list" aria-label="Skills, in resume order">
-          <AnimatePresence initial={false}>
+          <AnimatePresence mode="popLayout" initial={false}>
             {skills.map((skill, index) => (
               <motion.li
                 key={skill.id}
                 layout="position"
                 className="skill-row"
-                initial={{ opacity: 0, y: -8, scale: 0.98 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, x: 18, scale: 0.97, transition: { duration: 0.15 } }}
-                transition={SPRING}
+                variants={LIST_ROW}
+                initial="initial"
+                animate="animate"
+                exit="exit"
               >
                 <span className="skill-index">{String(index + 1).padStart(2, "0")}</span>
                 <span className="skill-name" title={skill.name}>

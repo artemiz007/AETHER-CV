@@ -1,6 +1,8 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
+import { useStudioMotion } from "@/components/motion/MotionProvider";
+import { SPRINGS } from "@/lib/motion/motion-tokens";
 import type { CSSProperties, ReactNode } from "react";
 import {
   ContactInline,
@@ -23,7 +25,7 @@ import type {
   SectionId,
 } from "@/types/resume";
 
-const SPRING = { type: "spring" as const, stiffness: 380, damping: 32, mass: 0.8 };
+const SPRING = SPRINGS.studio;
 
 const CELL_LABELS: Record<SectionId, string> = {
   summary: "Profile",
@@ -195,6 +197,7 @@ export function MatrixView({
   data: ResumeData;
   showMetrics?: boolean;
 }) {
+  const { activeSection } = useStudioMotion();
   const sections = orderedVisibleSections(data, { showMetrics });
   const spans = computeSpans(sections);
 
@@ -316,6 +319,7 @@ export function MatrixView({
               key={id}
               layout
               layoutId={`matrix-cell-${id}`}
+              data-active={activeSection === id ? "true" : undefined}
               className={cn(
                 "mx-cell",
                 `mx-cell-${id}`,

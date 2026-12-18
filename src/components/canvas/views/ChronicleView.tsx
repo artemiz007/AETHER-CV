@@ -1,6 +1,8 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
+import { useStudioMotion } from "@/components/motion/MotionProvider";
+import { SPRINGS } from "@/lib/motion/motion-tokens";
 import type { ReactNode } from "react";
 import {
   ContactInline,
@@ -23,7 +25,7 @@ import type {
   SectionId,
 } from "@/types/resume";
 
-const SPRING = { type: "spring" as const, stiffness: 380, damping: 32, mass: 0.8 };
+const SPRING = SPRINGS.studio;
 
 const CHRON_TITLES: Record<SectionId, string> = {
   summary: "Profile",
@@ -189,6 +191,7 @@ export function ChronicleView({
   data: ResumeData;
   showMetrics?: boolean;
 }) {
+  const { activeSection } = useStudioMotion();
   const sections = orderedVisibleSections(data, { showMetrics });
 
   const renderSection = (id: SectionId, index: number): ReactNode => {
@@ -304,6 +307,7 @@ export function ChronicleView({
             layout
             layoutId={`chron-section-${id}`}
             className="rv-section"
+            data-active={activeSection === id ? "true" : undefined}
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8, transition: { duration: 0.14 } }}

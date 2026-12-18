@@ -4,12 +4,15 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { FileText, GitCommitVertical, LayoutGrid, Minus, Plus, Scan } from "lucide-react";
 import { PAPER_OPTIONS, VIEW_OPTIONS } from "@/lib/design";
+import { DETENTS, SPRINGS } from "@/lib/motion/motion-tokens";
 import { clamp, cn } from "@/lib/utils";
 import { useResumeStore } from "@/store/useResumeStore";
 import type { DesignSettings, ResumeData, ViewMode } from "@/types/resume";
 import { ResumeSheet } from "./ResumeSheet";
 
-const SPRING = { type: "spring" as const, stiffness: 380, damping: 32, mass: 0.8 };
+const SPRING = SPRINGS.studio;
+const TAP = DETENTS.press;
+const LIFT = DETENTS.hover;
 const MIN_ZOOM = 0.4;
 const MAX_ZOOM = 1.6;
 const ZOOM_STEP = 0.1;
@@ -87,13 +90,16 @@ export function CanvasPane({
             const active = design.template === option.id;
             const Icon = VIEW_ICONS[option.id];
             return (
-              <button
+              <motion.button
                 key={option.id}
                 type="button"
                 className={cn("view-switch-btn", active && "is-active")}
                 aria-pressed={active}
                 title={`${option.label}: ${option.hint}`}
                 onClick={() => setDesign({ template: option.id })}
+                whileHover={LIFT}
+                whileTap={TAP}
+                transition={DETENTS.transition}
               >
                 {active ? (
                   <motion.span
@@ -105,7 +111,7 @@ export function CanvasPane({
                 ) : null}
                 <Icon size={13} aria-hidden="true" />
                 <span>{option.shortLabel}</span>
-              </button>
+              </motion.button>
             );
           })}
         </div>
@@ -119,39 +125,45 @@ export function CanvasPane({
           </span>
 
           <div className="zoom-controls" role="group" aria-label="Canvas zoom">
-            <button
+            <motion.button
               type="button"
               className="icon-btn zoom-btn"
               onClick={() => changeZoom(zoom - ZOOM_STEP)}
               disabled={zoom <= MIN_ZOOM + 0.001}
               aria-label="Zoom out"
               title="Zoom out"
+              whileTap={zoom <= MIN_ZOOM + 0.001 ? undefined : TAP}
+              transition={DETENTS.transition}
             >
               <Minus size={14} aria-hidden="true" />
-            </button>
+            </motion.button>
             <output className="zoom-readout" aria-live="polite" aria-label={`Zoom ${zoomPercent} percent`}>
               {zoomPercent}%
             </output>
-            <button
+            <motion.button
               type="button"
               className="icon-btn zoom-btn"
               onClick={() => changeZoom(zoom + ZOOM_STEP)}
               disabled={zoom >= MAX_ZOOM - 0.001}
               aria-label="Zoom in"
               title="Zoom in"
+              whileTap={zoom >= MAX_ZOOM - 0.001 ? undefined : TAP}
+              transition={DETENTS.transition}
             >
               <Plus size={14} aria-hidden="true" />
-            </button>
-            <button
+            </motion.button>
+            <motion.button
               type="button"
               className={cn("zoom-fit-btn", Math.abs(zoom - fitZoom) < 0.005 && "is-fit")}
               onClick={() => setZoom(fitZoom)}
               aria-label={`Fit sheet to pane width (${fitPercent} percent)`}
               title={`Fit to pane width (${fitPercent}%)`}
+              whileTap={TAP}
+              transition={DETENTS.transition}
             >
               <Scan size={13} aria-hidden="true" />
               <span>Fit</span>
-            </button>
+            </motion.button>
           </div>
         </div>
       </div>

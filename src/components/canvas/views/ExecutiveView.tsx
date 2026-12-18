@@ -1,6 +1,8 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
+import { useStudioMotion } from "@/components/motion/MotionProvider";
+import { SPRINGS } from "@/lib/motion/motion-tokens";
 import { Fragment, type ReactNode } from "react";
 import {
   ContactInline,
@@ -22,7 +24,7 @@ import type {
   SectionId,
 } from "@/types/resume";
 
-const SPRING = { type: "spring" as const, stiffness: 380, damping: 32, mass: 0.8 };
+const SPRING = SPRINGS.studio;
 
 const SECTION_TITLES: Record<SectionId, string> = {
   summary: "Profile",
@@ -301,6 +303,9 @@ export function ExecutiveView({
 }) {
   const interactive = mode === "screen";
   const sections = orderedVisibleSections(data, { showMetrics });
+  // Highlight the section being edited in the studio; print output has no highlight.
+  const { activeSection } = useStudioMotion();
+  const active = interactive ? activeSection : null;
 
   const sectionNodes = sections
     .map((id, index) => {
@@ -314,6 +319,7 @@ export function ExecutiveView({
           layout
           layoutId={`exec-section-${id}`}
           className="rv-section"
+          data-active={active === id ? "true" : undefined}
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -8, transition: { duration: 0.14 } }}
