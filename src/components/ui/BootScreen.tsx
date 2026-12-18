@@ -18,14 +18,16 @@ const BOOT_STEPS = [
 ];
 
 /**
- * Boot intro timing. The curtain is held for MIN_BOOT_MS (1500 ms in
+ * Boot intro timing. The curtain is held for MIN_BOOT_MS (2500 ms in
  * ResumeStudio), so the brand, subtitle, four steps and bar are paced to fill
- * that hold instead of finishing in the first 400 ms.
+ * that hold instead of finishing early. If MIN_BOOT_MS changes, scale these
+ * three values with it so the last step and the bar still finish inside the
+ * hold with a beat to spare.
  */
-const BOOT_DELAY = 0.24;
-const BOOT_STAGGER = 0.16;
-/** Each startup step lands 130 ms after the previous one. */
-const STEP_STAGGER = 0.13;
+const BOOT_DELAY = 0.4;
+const BOOT_STAGGER = 0.26;
+/** Each startup step lands 220 ms after the previous one. */
+const STEP_STAGGER = 0.22;
 
 const rootVariants: Variants = {
   initial: {},
@@ -58,7 +60,8 @@ const markVariants: Variants = {
 
 const barVariants: Variants = {
   initial: { opacity: 0, scaleX: 0.6 },
-  animate: { opacity: 1, scaleX: 1, transition: { duration: DURATIONS.slow, ease: EASINGS.out, delay: 0.04 } },
+  // Starts once the fourth step (≈1.58s) has landed; the fill then runs to ≈2.1s.
+  animate: { opacity: 1, scaleX: 1, transition: { duration: DURATIONS.slow, ease: EASINGS.out, delay: 0.5 } },
   exit: { opacity: 0, transition: { duration: DURATIONS.instant, ease: EASINGS.in } },
 };
 

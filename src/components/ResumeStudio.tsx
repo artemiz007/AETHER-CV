@@ -27,7 +27,7 @@ import type { EnhanceRequest, ResumeData, SectionId, ToastMessage, ToastTone } f
 
 const SPRING = SPRINGS.studio;
 /** Minimum time the boot curtain stays up so its staggered steps can be read (skipped for reduced motion). */
-export const MIN_BOOT_MS = 1500;
+export const MIN_BOOT_MS = 2500;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // The intro greeting is shown on a visitor's first visit and can be replayed from the brand or the About dialog.
 const INTRO_STORAGE_KEY = "aether-cv-intro-v1";

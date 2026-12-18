@@ -83,7 +83,7 @@ The building blocks live in `src/components/motion/`:
 
 Where each effect is used:
 
-- **Boot** (`BootScreen.tsx`): four staggered startup steps, an ambient aura and a slowly drifting grid, then a crossfade into the studio. The curtain is held for 1500 ms (`MIN_BOOT_MS` in `ResumeStudio.tsx`) so the brand, subtitle, four steps (130 ms apart) and progress bar play out in sequence before the crossfade — skipped when reduced motion is set.
+- **Boot** (`BootScreen.tsx`): four staggered startup steps, an ambient aura and a slowly drifting grid, then a crossfade into the studio. The curtain is held for 2500 ms (`MIN_BOOT_MS` in `ResumeStudio.tsx`) so the brand, subtitle, four steps (220 ms apart) and progress bar play out in sequence before the crossfade — skipped when reduced motion is set. The step pacing constants (`BOOT_DELAY`, `BOOT_STAGGER`, `STEP_STAGGER`) in `BootScreen.tsx` are scaled to that hold.
 - **Layout switches** (`ResumeSheet.tsx`): the outgoing layout tips away and the incoming one swings in along the Y axis (26° hinge, 1400px perspective, 0.46s in / 0.18s out). At rest the frame has no transform, so the paper stays crisp. Direction follows the layout order (Editorial → Chronicle → Matrix).
 - **Shared-layout indicators**: `editor-tab-pill`, `active-view-pill`, `active-theme-pill`, `active-density-pill`, `active-paper-pill`, `mobile-pane-pill`, `canvas-view-pill`, plus the `exec-section-*`, `chron-section-*`, `matrix-cell-*`, `*-metric-*` and `*-skill-*` pills inside the resume.
 - **Lists**: adding, removing and reordering experience, bullets, education, projects, metrics and skills uses `popLayout` + `layout="position"` so neighbours close the gap immediately.
