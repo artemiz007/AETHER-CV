@@ -1011,6 +1011,7 @@ export function parseResumeText(input: string): ParsedResume {
 
   const { fullName, headline } = parseNameAndHeadline(headerZone.filter((line) => line.trim()), contact, warnings);
   const profile: Profile = {
+    photo: "",
     fullName,
     headline,
     email: clip(contact.email, TEXT_LIMITS.short),

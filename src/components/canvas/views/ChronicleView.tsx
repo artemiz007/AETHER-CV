@@ -8,6 +8,7 @@ import {
   ContactInline,
   MetricBand,
   MetricText,
+  ProfilePhoto,
   SectionHeading,
   SkillPills,
 } from "@/components/canvas/views/shared";
@@ -17,9 +18,12 @@ import {
   formatMonth,
   orderedVisibleSections,
 } from "@/lib/resumeDisplay";
+import { cn } from "@/lib/utils";
 import type {
   EducationItem,
   ExperienceItem,
+  PhotoShape,
+  PhotoSize,
   ProjectItem,
   ResumeData,
   SectionId,
@@ -187,12 +191,17 @@ function EducationMilestone({
 export function ChronicleView({
   data,
   showMetrics = true,
+  photoShape = "circle",
+  photoSize = "md",
 }: {
   data: ResumeData;
   showMetrics?: boolean;
+  photoShape?: PhotoShape;
+  photoSize?: PhotoSize;
 }) {
   const { activeSection } = useStudioMotion();
   const sections = orderedVisibleSections(data, { showMetrics });
+  const hasPhoto = Boolean(data.profile.photo);
 
   const renderSection = (id: SectionId, index: number): ReactNode => {
     const heading = (title = CHRON_TITLES[id], meta?: string) => (
@@ -290,14 +299,17 @@ export function ChronicleView({
 
   return (
     <div className="rv-chron">
-      <header className="rv-header rv-chron-header">
-        <div className="rv-chron-heading">
-          <h1 className="rv-name">{displayName(data.profile)}</h1>
-          {data.profile.headline.trim() ? (
-            <p className="rv-headline">{data.profile.headline.trim()}</p>
-          ) : null}
+      <header className={cn("rv-header rv-chron-header", hasPhoto && "has-photo")}>
+        <ProfilePhoto profile={data.profile} shape={photoShape} size={photoSize} />
+        <div className="rv-chron-main">
+          <div className="rv-chron-heading">
+            <h1 className="rv-name">{displayName(data.profile)}</h1>
+            {data.profile.headline.trim() ? (
+              <p className="rv-headline">{data.profile.headline.trim()}</p>
+            ) : null}
+          </div>
+          <ContactInline profile={data.profile} />
         </div>
-        <ContactInline profile={data.profile} />
       </header>
 
       <AnimatePresence initial={false}>
@@ -307,13 +319,14 @@ export function ChronicleView({
             layout
             layoutId={`chron-section-${id}`}
             className="rv-section"
+            data-section={id}
             data-active={activeSection === id ? "true" : undefined}
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8, transition: { duration: 0.14 } }}
             transition={SPRING}
           >
-            {renderSection(id, index)}
+            <div className={cn("rv-sec-body", `rv-sec-${id}`)}>{renderSection(id, index)}</div>
           </motion.section>
         ))}
       </AnimatePresence>

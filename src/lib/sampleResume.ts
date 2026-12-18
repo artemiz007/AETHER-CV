@@ -18,6 +18,7 @@ export const SAMPLE_RESUME: ResumeData = {
     linkedin: "linkedin.com/in/mayachen",
     summary:
       "Senior product engineer with 8+ years building payment and platform products used by millions. I turn ambiguous problems into reliable systems and clear interfaces, pairing deep TypeScript and Go expertise with a designer's eye for detail. Known for raising the bar on performance, observability, and developer experience while mentoring teams through change.",
+    photo: "",
   },
   experience: [
     {
@@ -178,6 +179,7 @@ export function createEmptyData(): ResumeData {
       website: "",
       linkedin: "",
       summary: "",
+      photo: "",
     },
     experience: [],
     education: [],

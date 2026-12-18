@@ -3,16 +3,18 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { AnimatePresence, motion, type Variants } from "framer-motion";
 import { useStudioMotion } from "@/components/motion/MotionProvider";
-import { PAPER_OPTIONS, VIEW_OPTIONS } from "@/lib/design";
+import { PAPER_OPTIONS, VIEW_OPTIONS, accentCssVars, designCssVars } from "@/lib/design";
 import { DURATIONS, EASINGS, TILT } from "@/lib/motion/motion-tokens";
 import { cn } from "@/lib/utils";
 import type { DesignSettings, ResumeData, ViewMode } from "@/types/resume";
 import { ChronicleView } from "./views/ChronicleView";
 import { ExecutiveView } from "./views/ExecutiveView";
+import { LedgerView } from "./views/LedgerView";
 import { MatrixView } from "./views/MatrixView";
+import { SpotlightView } from "./views/SpotlightView";
 
 /** Reading order of the layouts — decides which way the 3D flip turns. */
-const VIEW_ORDER: ViewMode[] = ["editorial", "chronicle", "matrix"];
+const VIEW_ORDER: ViewMode[] = ["editorial", "chronicle", "matrix", "spotlight", "ledger"];
 
 /** Which element carries the "you are editing this" highlight in each view. */
 const ACTIVE_SELECTOR = '[data-active="true"]';
@@ -149,10 +151,16 @@ export function ResumeSheet({
 
   const viewLabel = VIEW_OPTIONS.find((option) => option.id === design.template)?.label ?? "Resume";
 
+  // Inline variables carry the user's text scale, line spacing and per-section
+  // sizes (--sec-<id>) onto the sheet; the stylesheet multiplies the density
+  // preset by them, so changing density or size never compounds.
   const sheetStyle = {
     width: paper.width,
     minHeight: paper.height,
     "--sheet-pad-y": "0px",
+    ...designCssVars(design),
+    // A custom accent is applied as inline variables so it wins over the named accent classes.
+    ...(design.accent === "custom" ? accentCssVars(design.customAccent, design.theme) : null),
   } as CSSProperties;
 
   return (
@@ -162,6 +170,7 @@ export function ResumeSheet({
         `theme-${design.theme}`,
         `accent-${design.accent}`,
         `density-${design.density}`,
+        `font-${design.fontFamily}`,
         `sheet-view-${design.template}`,
       )}
       style={sheetStyle}
@@ -185,13 +194,45 @@ export function ResumeSheet({
             }}
           >
             {design.template === "editorial" ? (
-              <ExecutiveView data={data} mode="screen" showMetrics={design.showMetrics} />
+              <ExecutiveView
+                data={data}
+                mode="screen"
+                showMetrics={design.showMetrics}
+                photoShape={design.photoShape}
+                photoSize={design.photoSize}
+              />
             ) : null}
             {design.template === "chronicle" ? (
-              <ChronicleView data={data} showMetrics={design.showMetrics} />
+              <ChronicleView
+                data={data}
+                showMetrics={design.showMetrics}
+                photoShape={design.photoShape}
+                photoSize={design.photoSize}
+              />
             ) : null}
             {design.template === "matrix" ? (
-              <MatrixView data={data} showMetrics={design.showMetrics} />
+              <MatrixView
+                data={data}
+                showMetrics={design.showMetrics}
+                photoShape={design.photoShape}
+                photoSize={design.photoSize}
+              />
+            ) : null}
+            {design.template === "spotlight" ? (
+              <SpotlightView
+                data={data}
+                showMetrics={design.showMetrics}
+                photoShape={design.photoShape}
+                photoSize={design.photoSize}
+              />
+            ) : null}
+            {design.template === "ledger" ? (
+              <LedgerView
+                data={data}
+                showMetrics={design.showMetrics}
+                photoShape={design.photoShape}
+                photoSize={design.photoSize}
+              />
             ) : null}
           </motion.div>
         </AnimatePresence>

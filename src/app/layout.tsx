@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, JetBrains_Mono, Space_Grotesk } from "next/font/google";
+import { Inter, JetBrains_Mono, Lora, Manrope, Space_Grotesk } from "next/font/google";
 import "./globals.css";
 import "./resume.css";
 
@@ -21,10 +21,22 @@ const mono = JetBrains_Mono({
   display: "swap",
 });
 
+const manrope = Manrope({
+  subsets: ["latin"],
+  variable: "--font-manrope",
+  display: "swap",
+});
+
+const lora = Lora({
+  subsets: ["latin"],
+  variable: "--font-lora",
+  display: "swap",
+});
+
 export const metadata: Metadata = {
   title: "AETHER // CV — Resume Studio",
   description:
-    "A futuristic, telemetry-driven resume studio with three live layouts, ATS analysis, AI bullet rewriting, JSON portability, and crisp PDF export.",
+    "A futuristic, telemetry-driven resume studio with five live layouts, a photo cropper, typography and per-section size controls, paper themes and accents, ATS analysis, and crisp PDF export.",
   applicationName: "AETHER // CV",
   authors: [{ name: "AETHER // CV" }],
   keywords: ["resume builder", "CV maker", "ATS checker", "PDF resume", "career"],
@@ -42,7 +54,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${display.variable} ${sans.variable} ${mono.variable}`}>
+    <html
+      lang="en"
+      className={`${display.variable} ${sans.variable} ${mono.variable} ${manrope.variable} ${lora.variable}`}
+    >
       <body className="font-sans antialiased">{children}</body>
     </html>
   );

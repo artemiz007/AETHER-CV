@@ -6,15 +6,24 @@ export type SectionId =
   | "education"
   | "skills";
 
-export type ViewMode = "editorial" | "chronicle" | "matrix";
+export type ViewMode = "editorial" | "chronicle" | "matrix" | "spotlight" | "ledger";
 
-export type ThemeId = "crisp" | "archive" | "nocturne";
+export type ThemeId = "crisp" | "archive" | "nocturne" | "slate" | "sage";
 
-export type AccentId = "cyan" | "cobalt" | "graphite" | "ember";
+export type AccentId = "cyan" | "cobalt" | "graphite" | "ember" | "rose" | "emerald" | "custom";
 
 export type Density = "compact" | "comfortable" | "spacious";
 
 export type PaperSize = "a4" | "letter";
+
+/** Resume typeface. `inter`, `grotesk`, `manrope`, `lora`, `mono` ship with the app; `georgia` is a system serif. */
+export type FontId = "inter" | "grotesk" | "manrope" | "lora" | "georgia" | "mono";
+
+/** Shape of the profile photo frame on the resume. */
+export type PhotoShape = "circle" | "rounded" | "square";
+
+/** Size of the profile photo on the resume. */
+export type PhotoSize = "sm" | "md" | "lg";
 
 export type SkillCategory =
   | "Languages"
@@ -34,6 +43,8 @@ export interface Profile {
   website: string;
   linkedin: string;
   summary: string;
+  /** Square portrait as a data URL (PNG/JPEG/WebP), or "" when no photo is set. */
+  photo: string;
 }
 
 export interface Bullet {
@@ -102,6 +113,18 @@ export interface DesignSettings {
   paperSize: PaperSize;
   showGuides: boolean;
   showMetrics: boolean;
+  /** Resume typeface. */
+  fontFamily: FontId;
+  /** Custom accent colour as #rrggbb (used when accent is "custom"). */
+  customAccent: string;
+  /** Global text size multiplier (1 = the density preset's size). */
+  textScale: number;
+  /** Line spacing multiplier applied on top of the density preset (1 = unchanged). */
+  lineSpacing: number;
+  /** Per-section text size multipliers; sections without an entry use 1. */
+  sectionScales: Partial<Record<SectionId, number>>;
+  photoShape: PhotoShape;
+  photoSize: PhotoSize;
 }
 
 /** The complete, portable resume snapshot used by persistence and JSON import/export. */

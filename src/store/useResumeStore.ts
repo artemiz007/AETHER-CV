@@ -3,6 +3,7 @@ import { createJSONStorage, persist } from "zustand/middleware";
 import {
   DEFAULT_DESIGN,
   DEFAULT_SECTION_ORDER,
+  PHOTO_DATA_URL_MAX,
   TEXT_LIMITS,
 } from "@/lib/design";
 import { SAMPLE_JOB_DESCRIPTION, createEmptyData, createSampleSnapshot } from "@/lib/sampleResume";
@@ -96,11 +97,13 @@ export const useResumeStore = create<ResumeState>()(
       setProfileField: (field, value) =>
         set((state) => {
           const limit =
-            field === "summary"
-              ? TEXT_LIMITS.summary
-              : field === "headline" || field === "website" || field === "linkedin"
-                ? TEXT_LIMITS.medium
-                : TEXT_LIMITS.short;
+            field === "photo"
+              ? PHOTO_DATA_URL_MAX
+              : field === "summary"
+                ? TEXT_LIMITS.summary
+                : field === "headline" || field === "website" || field === "linkedin"
+                  ? TEXT_LIMITS.medium
+                  : TEXT_LIMITS.short;
           return {
             data: {
               ...state.data,

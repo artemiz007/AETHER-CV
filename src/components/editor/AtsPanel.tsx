@@ -5,6 +5,7 @@ import { motion } from "framer-motion";
 import { Check, Minus, ShieldCheck, Sparkles } from "lucide-react";
 import { TiltCard3D } from "@/components/motion/TiltCard3D";
 import { SAMPLE_JOB_DESCRIPTION } from "@/lib/sampleResume";
+import { buildPerfectChecks, perfectProgress } from "@/lib/cvChecklist";
 import { TEXT_LIMITS } from "@/lib/design";
 import { DURATIONS, EASINGS } from "@/lib/motion/motion-tokens";
 import { countWords } from "@/lib/resumeDisplay";
@@ -40,7 +41,12 @@ export function AtsPanel({
 }) {
   const targetJD = useResumeStore((state) => state.targetJD);
   const setTargetJD = useResumeStore((state) => state.setTargetJD);
+  const data = useResumeStore((state) => state.data);
+  const design = useResumeStore((state) => state.design);
   const [showAllIssues, setShowAllIssues] = useState(false);
+
+  const perfectChecks = buildPerfectChecks(data, report, design);
+  const perfect = perfectProgress(perfectChecks);
 
   const visibleIssues = showAllIssues
     ? report.issues
@@ -129,6 +135,44 @@ export function AtsPanel({
           <h3 className="ats-card-title">ATS readability index</h3>
           <p className="ats-card-copy">{report.readabilityNote}</p>
         </div>
+      </section>
+
+      <section className="ats-card perfect-card" aria-labelledby="perfect-title">
+        <div className="ats-card-head">
+          <h3 className="ats-card-title" id="perfect-title">
+            Perfect CV checklist
+          </h3>
+          <span className="ats-card-meta">
+            {perfect.passed}/{perfect.total} ready
+          </span>
+        </div>
+        <div
+          className={cn("perfect-meter", perfect.passed === perfect.total && "is-complete")}
+          role="img"
+          aria-label={`${perfect.passed} of ${perfect.total} checks passed`}
+        >
+          <span style={{ width: `${perfect.percent}%` }} />
+        </div>
+        <ul className="perfect-list">
+          {perfectChecks.map((check) => (
+            <li
+              key={check.id}
+              className={cn("perfect-item", check.passed ? "is-pass" : "is-todo")}
+            >
+              <span className="perfect-mark" aria-hidden="true">
+                {check.passed ? <Check size={12} strokeWidth={3} /> : <Minus size={12} strokeWidth={3} />}
+              </span>
+              <span className="perfect-copy">
+                <strong>{check.title}</strong>
+                {check.passed ? null : <span>{check.hint}</span>}
+              </span>
+            </li>
+          ))}
+        </ul>
+        <p className="perfect-note">
+          Every check passing means the résumé is complete, quantified, dated, and ATS-ready — the
+          finish-line list before you export the PDF.
+        </p>
       </section>
 
       <section className="ats-card" aria-labelledby="ats-breakdown-title">

@@ -8,6 +8,7 @@ import {
   ContactInline,
   MetricBand,
   MetricText,
+  ProfilePhoto,
   SectionHeading,
   SkillPills,
 } from "@/components/canvas/views/shared";
@@ -16,9 +17,12 @@ import {
   displayName,
   orderedVisibleSections,
 } from "@/lib/resumeDisplay";
+import { cn } from "@/lib/utils";
 import type {
   EducationItem,
   ExperienceItem,
+  PhotoShape,
+  PhotoSize,
   ProjectItem,
   ResumeData,
   SectionId,
@@ -296,16 +300,21 @@ export function ExecutiveView({
   data,
   mode = "screen",
   showMetrics = true,
+  photoShape = "circle",
+  photoSize = "md",
 }: {
   data: ResumeData;
   mode?: "screen" | "print";
   showMetrics?: boolean;
+  photoShape?: PhotoShape;
+  photoSize?: PhotoSize;
 }) {
   const interactive = mode === "screen";
   const sections = orderedVisibleSections(data, { showMetrics });
   // Highlight the section being edited in the studio; print output has no highlight.
   const { activeSection } = useStudioMotion();
   const active = interactive ? activeSection : null;
+  const hasPhoto = Boolean(data.profile.photo);
 
   const sectionNodes = sections
     .map((id, index) => {
@@ -319,17 +328,18 @@ export function ExecutiveView({
           layout
           layoutId={`exec-section-${id}`}
           className="rv-section"
+          data-section={id}
           data-active={active === id ? "true" : undefined}
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -8, transition: { duration: 0.14 } }}
           transition={SPRING}
         >
-          {content}
+          <div className={cn("rv-sec-body", `rv-sec-${id}`)}>{content}</div>
         </motion.section>
       ) : (
-        <section key={id} className="rv-section">
-          {content}
+        <section key={id} className="rv-section" data-section={id}>
+          <div className={cn("rv-sec-body", `rv-sec-${id}`)}>{content}</div>
         </section>
       );
     })
@@ -337,14 +347,17 @@ export function ExecutiveView({
 
   return (
     <div className="rv-exec">
-      <header className="rv-header rv-exec-header">
-        <div className="rv-exec-heading">
-          <h1 className="rv-name">{displayName(data.profile)}</h1>
-          {data.profile.headline.trim() ? (
-            <p className="rv-headline">{data.profile.headline.trim()}</p>
-          ) : null}
+      <header className={cn("rv-header rv-exec-header", hasPhoto && "has-photo")}>
+        <ProfilePhoto profile={data.profile} shape={photoShape} size={photoSize} />
+        <div className="rv-exec-main">
+          <div className="rv-exec-heading">
+            <h1 className="rv-name">{displayName(data.profile)}</h1>
+            {data.profile.headline.trim() ? (
+              <p className="rv-headline">{data.profile.headline.trim()}</p>
+            ) : null}
+          </div>
+          <ContactInline profile={data.profile} />
         </div>
-        <ContactInline profile={data.profile} />
       </header>
 
       {interactive ? (

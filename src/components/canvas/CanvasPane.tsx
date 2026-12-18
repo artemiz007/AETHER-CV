@@ -2,7 +2,16 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
-import { FileText, GitCommitVertical, LayoutGrid, Minus, Plus, Scan } from "lucide-react";
+import {
+  FileText,
+  GitCommitVertical,
+  LayoutGrid,
+  Minus,
+  PanelLeft,
+  Plus,
+  Scan,
+  ScrollText,
+} from "lucide-react";
 import { PAPER_OPTIONS, VIEW_OPTIONS } from "@/lib/design";
 import { DETENTS, SPRINGS } from "@/lib/motion/motion-tokens";
 import { clamp, cn } from "@/lib/utils";
@@ -21,6 +30,8 @@ const VIEW_ICONS: Record<ViewMode, typeof FileText> = {
   editorial: FileText,
   chronicle: GitCommitVertical,
   matrix: LayoutGrid,
+  spotlight: PanelLeft,
+  ledger: ScrollText,
 };
 
 export function CanvasPane({

@@ -7,6 +7,7 @@ import type { CSSProperties, ReactNode } from "react";
 import {
   ContactInline,
   MetricText,
+  ProfilePhoto,
   SkillPills,
 } from "@/components/canvas/views/shared";
 import { getBulletSignals } from "@/lib/atsAnalyzer";
@@ -20,6 +21,8 @@ import type {
   EducationItem,
   ExperienceItem,
   MetricItem,
+  PhotoShape,
+  PhotoSize,
   ProjectItem,
   ResumeData,
   SectionId,
@@ -193,13 +196,18 @@ function EducationCell({ item }: { item: EducationItem }) {
 export function MatrixView({
   data,
   showMetrics = true,
+  photoShape = "circle",
+  photoSize = "md",
 }: {
   data: ResumeData;
   showMetrics?: boolean;
+  photoShape?: PhotoShape;
+  photoSize?: PhotoSize;
 }) {
   const { activeSection } = useStudioMotion();
   const sections = orderedVisibleSections(data, { showMetrics });
   const spans = computeSpans(sections);
+  const hasPhoto = Boolean(data.profile.photo);
 
   const renderCell = (id: SectionId, index: number): ReactNode => {
     const wide = spans[id] === 4;
@@ -302,14 +310,17 @@ export function MatrixView({
 
   return (
     <div className="rv-matrix">
-      <header className="rv-header rv-matrix-header">
-        <div className="rv-matrix-heading">
-          <h1 className="rv-name">{displayName(data.profile)}</h1>
-          {data.profile.headline.trim() ? (
-            <p className="rv-headline">{data.profile.headline.trim()}</p>
-          ) : null}
+      <header className={cn("rv-header rv-matrix-header", hasPhoto && "has-photo")}>
+        <ProfilePhoto profile={data.profile} shape={photoShape} size={photoSize} />
+        <div className="rv-matrix-main">
+          <div className="rv-matrix-heading">
+            <h1 className="rv-name">{displayName(data.profile)}</h1>
+            {data.profile.headline.trim() ? (
+              <p className="rv-headline">{data.profile.headline.trim()}</p>
+            ) : null}
+          </div>
+          <ContactInline profile={data.profile} />
         </div>
-        <ContactInline profile={data.profile} />
       </header>
 
       <div className="mx-grid">
@@ -319,6 +330,7 @@ export function MatrixView({
               key={id}
               layout
               layoutId={`matrix-cell-${id}`}
+              data-section={id}
               data-active={activeSection === id ? "true" : undefined}
               className={cn(
                 "mx-cell",
@@ -330,7 +342,7 @@ export function MatrixView({
               exit={{ opacity: 0, scale: 0.97, transition: { duration: 0.14 } }}
               transition={SPRING}
             >
-              {renderCell(id, index)}
+              <div className={cn("rv-sec-body", `rv-sec-${id}`)}>{renderCell(id, index)}</div>
             </motion.section>
           ))}
         </AnimatePresence>

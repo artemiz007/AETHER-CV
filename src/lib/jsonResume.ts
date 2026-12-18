@@ -190,6 +190,8 @@ function convert(raw: Dict): ParsedResume {
     website: clip(website, TEXT_LIMITS.medium),
     linkedin: clip(linkedin, TEXT_LIMITS.medium),
     summary: clip(text(basics.summary), TEXT_LIMITS.summary),
+    // JSON Resume `basics.image` is a URL, and photos stay local to the browser; the portrait is left for the editor.
+    photo: "",
   };
 
   /* ---- experience (work[]) ---- */

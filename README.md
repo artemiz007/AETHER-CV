@@ -12,15 +12,18 @@ A futuristic, telemetry-driven resume studio. Edit on the left, watch the live r
 ## Features
 
 - **Split workspace** — a structured editor (accordions for identity, summary, impact metrics, experience, projects, education, and skills) beside a live canvas. Below `lg` widths the two panes switch with a tabbed toggle.
-- **Three resume layouts** — *Executive Editorial* (structured and ATS-safe), *Chronicle Timeline* (career trajectory and milestones), and *Impact Matrix* (bento grid built around outcomes). Switching animates with spring physics, and respects `prefers-reduced-motion`.
-- **Live design controls** — three paper themes (Crisp, Archive, Nocturne), four accents, three density settings, A4 or Letter paper, dashed page-break guides, and a toggle for the impact metric band. Layout order is fully rearranged with up/down controls, and any section except Experience can be hidden.
+- **Five resume layouts** — *Executive Editorial* (structured and ATS-safe), *Chronicle Timeline* (career trajectory and milestones), *Impact Matrix* (bento grid built around outcomes), *Spotlight Sidebar* (tinted, photo-led left rail beside a wider main column), and *Classic Ledger* (centred, ruled, single-column traditional format). Switching animates with a 3D flip and respects `prefers-reduced-motion`.
+- **Profile photo with a built-in cropper** — upload a JPG, PNG, or WebP in Identity and crop it in a modal editor: drag to reposition, zoom, rotate in 90° steps, and preview the exact frame before applying. The square crop is stored locally as a compact JPEG data URL (512 px, under ~900 KB, re-croppable later); nothing is uploaded. Photo frame shape (circle, rounded, square) and size (small, medium, large) are set in the design deck, and the portrait appears in all five layouts and in the printed PDF.
+- **Typography controls** — six typefaces (Inter, Space Grotesk, Manrope, Lora, Georgia, JetBrains Mono), a global text size, line spacing, and an independent size multiplier for each of the six sections. Every control shows resolved values as you change them (body `13.4px`, name `40px`, leading `1.55`, section `104% · 13.9px`), and the deck summarises the active typeface and sizes. Density presets stay independent: size and spacing multipliers stack on top of Compact / Balanced / Airy.
+- **Paper themes, accents and colour picker** — five paper themes (Crisp, Archive, Nocturne, Slate, Sage), six preset accents, plus a custom theme-colour picker with a hex field. Picked colours are contrast-adjusted per paper (lightened on Nocturne, deepened on light stocks). A 3D **Light / Dark** switch flips the resume between the light paper stocks and the dark Nocturne stock. Three density settings, A4 or Letter paper, dashed page-break guides, and a toggle for the impact metric band are also in the deck. Layout order is fully rearranged with up/down controls, and any section except Experience can be hidden.
+- **Perfect CV checklist** — the ATS tab turns the score into a ten-point finish-line list (contact details, headline, 40–90 word summary, complete roles and dates, two or more bullets per role, quantified bullets, grouped skills, headline metrics, and an ATS score of 75+), each failing item with a concrete next step.
 - **Telemetry bar** — live word count, completion percentage, and ATS readability index, all updating as you type.
 - **ATS analyzer** — a client-side engine that scores impact, action verbs, contact details, keyword overlap, and clarity. Paste a target job description to see matched and missing keywords, then jump straight to the section that needs work.
 - **Bullet rewriter** — "Enhance" suggests outcome-first, concise, and metric-led rewrites for any bullet. This is a local preset engine (no network calls); apply a suggestion and the preview and ATS score refresh instantly.
 - **JSON import / export** — export your resume, design, and target job description as a versioned backup, and import it back with strict validation. Import also accepts a bare snapshot or bare resume data, and rejected files get a specific reason: the exact field and expected type or the JSON error location. **[JSON Resume](https://jsonresume.org) documents** (`basics`, `work`, `education`, `skills`, `languages`, `projects`) are converted automatically and opened in the review dialog before anything changes.
 - **PDF, Word (.docx), and text import** — pick a PDF, a Word `.docx`, or a `.txt`/`.md` resume and the browser extracts its text, maps it heuristically into profile, summary, experience, education, skills, projects, and impact metrics, and opens a **review dialog** showing exactly what was read (plus notes on anything uncertain) before you replace your content. Layout settings and the target job description are kept.
-- **Intro and About overlays** — a greeting screen appears on the first visit (replay it from the brand mark or the About dialog), and an About dialog covers the project, the developer's bio and stack, and links to the developer's portfolio.
-- **Motion and 3D depth** — a spring-based motion system built on Framer Motion: a boot curtain with staggered startup steps, a multi-layer parallax backdrop behind a flat canvas, pointer-tracking 3D tilt cards with specular glare (limited to ±5°), 3D flip transitions between the three layouts, spring-detent controls, and shared-layout indicators. All of it honours `prefers-reduced-motion` and switches off for touch/coarse pointers.
+- **Intro and About overlays** — a greeting screen appears on the first visit (replay it from the brand mark or the About dialog), and an About dialog covers the project, the developer's bio and stack, links to the developer's portfolio, and a **donation box** — wired and styled, currently showing a "not set up yet" placeholder until support links are added in `src/lib/support.ts`.
+- **Motion and 3D depth** — a spring-based motion system built on Framer Motion: a boot curtain with staggered startup steps, a multi-layer parallax backdrop behind a flat canvas, pointer-tracking 3D tilt cards with specular glare (limited to ±5°) on view, theme, light/dark and ATS score cards, 3D flip transitions between the five layouts, a 3D Light/Dark theme switch whose sun and moon icons spin on selection, a glossy hue-ring colour orb, spring-detent controls, and shared-layout indicators. All of it honours `prefers-reduced-motion` and switches off for touch/coarse pointers.
 - **Editor ↔ preview sync** — the accordion you open or focus is outlined on the live resume, and the canvas scrolls that block into view without moving focus out of the editor.
 - **Print / Save PDF** — a dedicated print stylesheet renders the crisp Editorial layout on white paper with clean page breaks, whatever theme you are using on screen. Every transform, perspective and transition is reset for print, and the decorative layers are removed.
 - **Private by default** — no account, no backend, no analytics. State is persisted to `localStorage` under `aether-cv-v1`.
@@ -44,6 +47,18 @@ Known limits: multi-column layouts are read in text-extraction order, which can 
 Next.js 15 (App Router, static export) · React 19 · TypeScript · Tailwind CSS with hand-written design tokens · Framer Motion · Zustand (with `persist`) · lucide-react · pdf.js (`pdfjs-dist`) · Mammoth.
 
 Greeting and About overlays are ordinary React components (`src/components/ui/IntroScreen.tsx`, `AboutDialog.tsx`); the first-visit flag is stored in `localStorage` under `aether-cv-intro-v1`.
+
+## Customising the resume
+
+| What | Where it lives | Notes |
+| --- | --- | --- |
+| Typefaces | `FONT_OPTIONS` in `src/lib/design.ts` + `.resume-sheet.font-*` in `src/app/resume.css` | Inter, Space Grotesk, Manrope and Lora load through `next/font/google` in `src/app/layout.tsx`; Georgia is a system face. |
+| Text size, line spacing, section sizes | `TYPOGRAPHY_LIMITS` in `src/lib/design.ts` | Ranges: text 0.86–1.2, leading 0.90–1.15, section 0.78–1.30. Density px values live in `DENSITY_BASE` and the matching `.density-*` CSS rules — keep both in sync. |
+| Section scaling | `.rv-sec-body.rv-sec-<id>` in `src/app/resume.css` | Each view wraps a section in `.rv-sec-body rv-sec-<id>`; the inline `--sec-<id>` variable multiplies the sheet's body size, and em-based rules cascade. |
+| Paper themes & accents | `THEME_OPTIONS` / `ACCENT_OPTIONS` in `src/lib/design.ts` + `.theme-*` / `.accent-*` rules in `src/app/resume.css` | Print output stays Editorial / Crisp / cyan regardless. |
+| Custom accent colour | `accentCssVars()` in `src/lib/design.ts` | Applied as inline `--accent*` / `--tint*` variables on the sheet when the accent is `custom`; contrast-adjusted per paper. |
+| Photo limits | `PHOTO_*` constants in `src/lib/photo.ts` | Inputs up to 16 MB are accepted, decoded, cropped to a 512 px square JPEG (quality steps down until under `PHOTO_DATA_URL_MAX`), and stored as a data URL. |
+| Donation box | `SUPPORT_CONFIG` in `src/lib/support.ts` | Set `enabled: true` and paste `https://` links (Ko-fi, Buy Me a Coffee, GitHub Sponsors, custom) and/or a UPI id. Only https links are rendered; the box opens them in a new tab and never processes payments. |
 
 ## Motion and depth system
 
@@ -103,10 +118,11 @@ src/
   app/                 layout, page, global styles, resume + print stylesheet
   components/
     editor/            accordion forms, ATS panel, design deck, enhance modal
-    canvas/            resume sheet, toolbar, print document, three views
+    canvas/            resume sheet, toolbar, print document, five views (Executive, Chronicle, Matrix, Spotlight, Ledger)
     motion/            MotionProvider, TiltCard3D, SpatialStage, StudioTransition
-    ui/                modal, toasts, form controls, confirm dialog, boot + intro, primitives
-  lib/                 ATS analyzer, validation, sample data, display helpers
+    ui/                modal, toasts, form controls, confirm dialog, boot + intro, donate box, primitives
+  lib/                 ATS analyzer, perfect-CV checklist, validation, sample data, display helpers,
+                       photo crop helpers, donation config (support.ts)
     motion/            motion-tokens.ts — springs, easings, durations, stagger, tilt/spatial limits
   store/               Zustand store with localStorage persistence
   types/               shared resume and design types

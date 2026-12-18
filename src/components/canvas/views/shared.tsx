@@ -4,7 +4,14 @@ import { AnimatePresence, motion } from "framer-motion";
 import type { CSSProperties, ReactNode } from "react";
 import { contactItems, groupSkills } from "@/lib/resumeDisplay";
 import { SPRINGS } from "@/lib/motion/motion-tokens";
-import type { MetricItem, Profile, SkillItem } from "@/types/resume";
+import { cn } from "@/lib/utils";
+import type {
+  MetricItem,
+  PhotoShape,
+  PhotoSize,
+  Profile,
+  SkillItem,
+} from "@/types/resume";
 
 const SPRING = SPRINGS.studio;
 const METRIC_SCAN_SOURCE =
@@ -65,6 +72,30 @@ export function SectionHeading({
       {meta ? <span className="rv-section-meta">{meta}</span> : null}
       <span className="rv-section-rule" aria-hidden="true" />
     </div>
+  );
+}
+
+/**
+ * Profile portrait. Renders nothing when no photo is set, so headers collapse
+ * cleanly for people who prefer a photo-free resume. Size and shape come from
+ * the design settings (circle / rounded / square, small / medium / large).
+ */
+export function ProfilePhoto({
+  profile,
+  shape = "circle",
+  size = "md",
+}: {
+  profile: Profile;
+  shape?: PhotoShape;
+  size?: PhotoSize;
+}) {
+  if (!profile.photo) return null;
+  const name = profile.fullName.trim();
+  return (
+    <span className={cn("rv-photo-wrap", `photo-${shape}`, `photo-${size}`)}>
+      {/* eslint-disable-next-line @next/next/no-img-element -- data URL portrait, never remote */}
+      <img className="rv-photo" src={profile.photo} alt={name ? `Portrait of ${name}` : "Profile photo"} />
+    </span>
   );
 }
 

@@ -5,8 +5,11 @@ import type {
   DesignSettings,
   EducationItem,
   ExperienceItem,
+  FontId,
   MetricItem,
   PaperSize,
+  PhotoShape,
+  PhotoSize,
   Profile,
   ProjectItem,
   ResumeData,
@@ -23,15 +26,21 @@ import {
   DEFAULT_DESIGN,
   DEFAULT_SECTION_ORDER,
   DENSITY_IDS,
+  FONT_IDS,
+  normalizeHexColor,
   PAPER_IDS,
+  PHOTO_DATA_URL_MAX,
+  PHOTO_SHAPE_IDS,
+  PHOTO_SIZE_IDS,
   SCHEMA_VERSION,
   SECTION_IDS,
   SKILL_CATEGORIES,
   TEXT_LIMITS,
   THEME_IDS,
+  TYPOGRAPHY_LIMITS,
   VIEW_IDS,
 } from "./design";
-import { makeId } from "./utils";
+import { clamp, makeId } from "./utils";
 import { convertJsonResume, isJsonResumeDocument } from "./jsonResume";
 
 export class ResumeValidationError extends Error {
@@ -42,6 +51,9 @@ export class ResumeValidationError extends Error {
 }
 
 type Dict = Record<string, unknown>;
+
+/** Stored portraits are small square JPEG/PNG/WebP data URLs produced by the photo editor. */
+const PHOTO_DATA_URL_RE = /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/;
 
 const LIMITS = {
   experience: 30,
@@ -222,7 +234,84 @@ function parseProfile(raw: unknown): Profile {
     website: optionalString(r.website, "profile.website", TEXT_LIMITS.medium),
     linkedin: optionalString(r.linkedin, "profile.linkedin", TEXT_LIMITS.medium),
     summary: optionalString(r.summary, "profile.summary", TEXT_LIMITS.summary),
+    photo: parsePhoto(r.photo),
   };
+}
+
+function parsePhoto(value: unknown): string {
+  if (value === undefined || value === null || value === "") return "";
+  if (typeof value !== "string") {
+    throw new ResumeValidationError(
+      `Profile photo (profile.photo) must be an image stored as a data URL, but it is ${kindOf(value)}. Remove "photo" or set it to "" to clear the portrait.`,
+    );
+  }
+  if (value.length > PHOTO_DATA_URL_MAX) {
+    throw new ResumeValidationError(
+      `Profile photo (profile.photo) is too large (${Math.round(value.length / 1024)} KB of encoded text; the limit is ${Math.round(PHOTO_DATA_URL_MAX / 1024)} KB). Re-crop the photo in the editor, or remove it from the backup.`,
+    );
+  }
+  if (!PHOTO_DATA_URL_RE.test(value)) {
+    throw new ResumeValidationError(
+      'Profile photo (profile.photo) must be a PNG, JPEG, or WebP image stored as a data URL starting with "data:image/png", "data:image/jpeg", or "data:image/webp". Links to external images are not supported.',
+    );
+  }
+  return value;
+}
+
+/** Custom accent colour: a #rgb or #rrggbb hex string, stored lowercase as #rrggbb. */
+function parseCustomAccent(value: unknown): string {
+  if (value === undefined) return DEFAULT_DESIGN.customAccent;
+  if (typeof value !== "string") {
+    throw new ResumeValidationError(
+      `Design setting design.customAccent must be a hex colour such as "#7c3aed", but it is ${kindOf(value)}.`,
+    );
+  }
+  const normalized = normalizeHexColor(value);
+  if (!normalized) {
+    throw new ResumeValidationError(
+      `Design setting design.customAccent is "${value.slice(0, 24)}", which is not a valid hex colour. Use 3 or 6 hex digits, for example "#7c3aed".`,
+    );
+  }
+  return normalized;
+}
+
+/** Reads a numeric design setting, clamping it to its supported range. */
+function pickNumber<K extends "textScale" | "lineSpacing">(
+  r: Dict,
+  key: K,
+  bounds: { min: number; max: number },
+): number {
+  const value = r[key];
+  if (value === undefined) return DEFAULT_DESIGN[key];
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    throw new ResumeValidationError(
+      `Design setting design.${key} must be a number, but it is ${kindOf(value)}.`,
+    );
+  }
+  return Math.round(clamp(value, bounds.min, bounds.max) * 100) / 100;
+}
+
+/** Per-section size multipliers. Missing sections mean 100%; unknown keys and out-of-range values are sanitised. */
+function parseSectionScales(raw: unknown): Partial<Record<SectionId, number>> {
+  if (raw === undefined || raw === null) return {};
+  if (!isRecord(raw)) {
+    throw new ResumeValidationError(
+      `Design setting design.sectionScales must be an object such as { "experience": 1.04 }, but it is ${kindOf(raw)}.`,
+    );
+  }
+  const result: Partial<Record<SectionId, number>> = {};
+  for (const id of SECTION_IDS) {
+    const value = raw[id];
+    if (value === undefined || value === null) continue;
+    if (typeof value !== "number" || !Number.isFinite(value)) {
+      throw new ResumeValidationError(
+        `Design setting design.sectionScales.${id} must be a number, but it is ${kindOf(value)}.`,
+      );
+    }
+    const rounded = Math.round(clamp(value, TYPOGRAPHY_LIMITS.sectionScale.min, TYPOGRAPHY_LIMITS.sectionScale.max) * 100) / 100;
+    if (Math.abs(rounded - 1) >= 0.005) result[id] = rounded;
+  }
+  return result;
 }
 
 function parseBullets(raw: unknown, path: string, seen: Set<string>): Bullet[] {
@@ -368,6 +457,13 @@ function parseDesign(raw: unknown): DesignSettings {
     paperSize: pick<PaperSize>("paperSize", PAPER_IDS),
     showGuides: pickBoolean("showGuides"),
     showMetrics: pickBoolean("showMetrics"),
+    fontFamily: pick<FontId>("fontFamily", FONT_IDS),
+    customAccent: parseCustomAccent(r.customAccent),
+    textScale: pickNumber(r, "textScale", TYPOGRAPHY_LIMITS.textScale),
+    lineSpacing: pickNumber(r, "lineSpacing", TYPOGRAPHY_LIMITS.lineSpacing),
+    sectionScales: parseSectionScales(r.sectionScales),
+    photoShape: pick<PhotoShape>("photoShape", PHOTO_SHAPE_IDS),
+    photoSize: pick<PhotoSize>("photoSize", PHOTO_SIZE_IDS),
   };
 }
 

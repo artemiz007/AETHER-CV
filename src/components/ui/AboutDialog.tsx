@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowUpRight, Code2, Compass, Github, Mail, RotateCcw, Sparkles } from "lucide-react";
+import { DonateBox } from "./DonateBox";
 import { Modal } from "./Modal";
 
 export const DEVELOPER_PORTFOLIO_URL = "https://artemiz007.github.io/portfolio";
@@ -9,9 +10,11 @@ export const PROJECT_REPO_URL = "https://github.com/artemiz007/AETHER-CV";
 export const DEVELOPER_EMAIL = "gokulnandan007@gmail.com";
 
 const FEATURES = [
-  "Three animated resume layouts: Executive Editorial, Chronicle Timeline, and Impact Matrix",
-  "Client-side ATS analyzer with keyword matching against a target job description",
-  "Bullet rewriter suggestions, impact metric band, and live word and completion telemetry",
+  "Five animated resume layouts: Executive Editorial, Chronicle Timeline, Impact Matrix, Spotlight Sidebar, and Classic Ledger",
+  "Profile photo with a built-in cropper: drag to pan, zoom, rotate 90°, and choose circle, rounded, or square framing",
+  "Typography controls: six typefaces, text size, line spacing, and independent size for every section, with px read-outs",
+  "Five paper themes, six accents, three density presets, and A4 or US Letter stock",
+  "Client-side ATS analyzer, Perfect CV checklist, keyword matching against a target job description, and bullet rewriter suggestions",
   "JSON backups plus PDF, Word (.docx), and text import — extracted in the browser",
   "Print / Save PDF output with an ATS-friendly Editorial layout",
 ];
@@ -171,6 +174,8 @@ export function AboutDialog({
             </a>
           </div>
         </section>
+
+        <DonateBox />
 
         <p className="about-foot">
           Open source under the repository above. No account, no backend, no analytics — your resume is stored only in
