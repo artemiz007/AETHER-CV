@@ -4,6 +4,7 @@ import { useMemo, useRef, useState, type ChangeEvent } from "react";
 import { motion } from "framer-motion";
 import { Download, Info, LoaderCircle, Printer, Upload } from "lucide-react";
 import { BrandMark } from "@/components/ui/BrandMark";
+import { HandSwitch } from "@/components/ui/HandSwitch";
 import { APP_NAME, APP_VERSION, SCHEMA_VERSION } from "@/lib/design";
 import { createExportEnvelope, parseImportPayload, ResumeValidationError } from "@/lib/validation";
 import {
@@ -15,6 +16,7 @@ import {
 import { parseResumeText, ResumeTextError, type ImportSource, type ParsedResume } from "@/lib/resumeTextParser";
 import { convertJsonResume, isJsonResumeDocument } from "@/lib/jsonResume";
 import { DETENTS, SPRINGS } from "@/lib/motion/motion-tokens";
+import type { EditorSide } from "@/lib/layoutPrefs";
 import { formatCount, isoDateStamp, slugify } from "@/lib/utils";
 import { useResumeStore } from "@/store/useResumeStore";
 import type { AtsReport, ResumeData, ToastTone } from "@/types/resume";
@@ -54,6 +56,8 @@ export function TopBar({
   onPreviewImport,
   onOpenAbout,
   onOpenIntro,
+  editorSide,
+  onEditorSideChange,
 }: {
   data: ResumeData;
   report: AtsReport;
@@ -64,6 +68,9 @@ export function TopBar({
   onPreviewImport: (parsed: ParsedResume, fileName: string, source?: ImportSource) => void;
   onOpenAbout: () => void;
   onOpenIntro: () => void;
+  /** Which side the editor pane sits on (left/right hand switch). */
+  editorSide: EditorSide;
+  onEditorSideChange: (side: EditorSide) => void;
 }) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [importing, setImporting] = useState(false);
@@ -259,6 +266,8 @@ export function TopBar({
           <span className="telemetry-value">{report.readability}</span>
         </button>
       </div>
+
+      <HandSwitch side={editorSide} onChange={onEditorSideChange} />
 
       <div className="top-actions" role="group" aria-label="Resume file actions">
         <motion.button

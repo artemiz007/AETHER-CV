@@ -19,6 +19,7 @@ import { IntroScreen } from "@/components/ui/IntroScreen";
 import { Toast } from "@/components/ui/Toast";
 import { analyzeResume } from "@/lib/atsAnalyzer";
 import { BOOT_HOLD_MS } from "@/lib/boot-timing";
+import { readEditorSide, writeEditorSide, type EditorSide } from "@/lib/layoutPrefs";
 import { countWords, getAllBullets } from "@/lib/resumeDisplay";
 import type { ImportSource, ParsedResume } from "@/lib/resumeTextParser";
 import { DURATIONS, EASINGS, SPATIAL, SPRINGS } from "@/lib/motion/motion-tokens";
@@ -70,6 +71,7 @@ function Workspace() {
   const clearAll = useResumeStore((state) => state.clearAll);
 
   const [editorTab, setEditorTab] = useState<EditorTab>("content");
+  const [editorSide, setEditorSide] = useState<EditorSide>("left");
   const [mobilePane, setMobilePane] = useState<"editor" | "preview">("editor");
   const [sectionFocus, setSectionFocus] = useState<SectionId | null>(null);
   const [enhanceRequest, setEnhanceRequest] = useState<EnhanceRequest | null>(null);
@@ -102,6 +104,27 @@ function Workspace() {
       if (toastTimer.current !== null) window.clearTimeout(toastTimer.current);
     },
     [],
+  );
+
+  // Restore the left/right hand preference after mount so server HTML and first paint use the default layout.
+  useEffect(() => {
+    const saved = readEditorSide();
+    if (saved !== "left") setEditorSide(saved);
+  }, []);
+
+  const handleEditorSideChange = useCallback(
+    (side: EditorSide) => {
+      setEditorSide(side);
+      writeEditorSide(side);
+      notify(
+        side === "right"
+          ? "Right-handed layout: the editor moved to the right of the preview."
+          : "Left-handed layout: the editor is back on the left of the preview.",
+        "info",
+      );
+      // Phones show one pane at a time; keep the open pane, only the tab order flips.
+    },
+    [notify],
   );
 
   const handleOpenAts = useCallback(() => {
@@ -185,7 +208,7 @@ function Workspace() {
 
   return (
     <>
-      <div className="app-shell">
+      <div className="app-shell" data-editor-side={editorSide}>
         <TopBar
           data={data}
           report={report}
@@ -196,12 +219,15 @@ function Workspace() {
           onPreviewImport={handlePreviewImport}
           onOpenAbout={handleOpenAbout}
           onOpenIntro={handleOpenIntro}
+          editorSide={editorSide}
+          onEditorSideChange={handleEditorSideChange}
         />
 
         <div className="mobile-switch" role="tablist" aria-label="Workspace pane">
           <motion.button
             type="button"
             role="tab"
+            data-pane="editor"
             aria-selected={mobilePane === "editor"}
             className={cn("mobile-switch-btn", mobilePane === "editor" && "is-active")}
             onClick={() => setMobilePane("editor")}
@@ -222,6 +248,7 @@ function Workspace() {
           <motion.button
             type="button"
             role="tab"
+            data-pane="preview"
             aria-selected={mobilePane === "preview"}
             className={cn("mobile-switch-btn", mobilePane === "preview" && "is-active")}
             onClick={() => setMobilePane("preview")}
