@@ -11,7 +11,8 @@ import {
   FileExtractionError,
   type ImportFileKind,
 } from "@/lib/fileText";
-import { parseResumeText, ResumeTextError, type ParsedResume } from "@/lib/resumeTextParser";
+import { parseResumeText, ResumeTextError, type ImportSource, type ParsedResume } from "@/lib/resumeTextParser";
+import { convertJsonResume, isJsonResumeDocument } from "@/lib/jsonResume";
 import { formatCount, isoDateStamp, slugify } from "@/lib/utils";
 import { useResumeStore } from "@/store/useResumeStore";
 import type { AtsReport, ResumeData, ToastTone } from "@/types/resume";
@@ -58,7 +59,7 @@ export function TopBar({
   onOpenAts: () => void;
   onPrint: () => void;
   onNotify: (message: string, tone?: ToastTone) => void;
-  onPreviewImport: (parsed: ParsedResume, fileName: string) => void;
+  onPreviewImport: (parsed: ParsedResume, fileName: string, source?: ImportSource) => void;
   onOpenAbout: () => void;
   onOpenIntro: () => void;
 }) {
@@ -112,6 +113,22 @@ export function TopBar({
         `The file isn't valid JSON${location}${detail ? ` (${detail})` : ""}. Open it in a text editor and check for a missing or extra comma, a trailing comma before } or ], single quotes instead of double quotes, or unescaped quotes inside text.`,
       );
     }
+
+    // JSON Resume documents (jsonresume.org) are converted heuristically, so show the review dialog first.
+    if (isJsonResumeDocument(raw)) {
+      try {
+        const parsed = convertJsonResume(raw);
+        onPreviewImport(parsed, file.name, "jsonresume");
+      } catch (error) {
+        throw new ResumeValidationError(
+          error instanceof Error && error.message
+            ? error.message
+            : "The JSON Resume file could not be converted. Nothing was changed.",
+        );
+      }
+      return;
+    }
+
     const snapshot = parseImportPayload(raw);
     useResumeStore.getState().importSnapshot(snapshot);
     const name = snapshot.data.profile.fullName.trim() || "Untitled resume";

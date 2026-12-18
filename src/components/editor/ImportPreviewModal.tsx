@@ -2,7 +2,7 @@
 
 import { AlertTriangle, CheckCircle2, FileText, Mail, MapPin, Phone, Globe, Linkedin } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
-import type { ParsedResume } from "@/lib/resumeTextParser";
+import type { ImportSource, ParsedResume } from "@/lib/resumeTextParser";
 
 const DATE_FMT = (value: string): string => {
   if (!value) return "";
@@ -34,11 +34,13 @@ function Stat({ value, label }: { value: number | string; label: string }) {
 export function ImportPreviewModal({
   parsed,
   fileName,
+  source = "text",
   onCancel,
   onConfirm,
 }: {
   parsed: ParsedResume | null;
   fileName: string;
+  source?: ImportSource;
   onCancel: () => void;
   onConfirm: () => void;
 }) {
@@ -65,15 +67,26 @@ export function ImportPreviewModal({
     skillsByCategory.set(skill.category, list);
   }
 
-  const title = fileName ? `Review what was read from ${fileName}` : "Review the extracted resume";
+  const isJsonResume = source === "jsonresume";
+  const title = fileName
+    ? isJsonResume
+      ? `Review ${fileName} before importing`
+      : `Review what was read from ${fileName}`
+    : isJsonResume
+      ? "Review the converted resume"
+      : "Review the extracted resume";
+  const eyebrow = isJsonResume ? "Import preview · JSON Resume converted" : "Import preview · nothing changed yet";
+  const description = isJsonResume
+    ? "This file is a JSON Resume document (jsonresume.org), so its fields were converted to AETHER's structure: basics → profile, work → experience, education, skills, languages, and projects. Check what was mapped below, then replace your current resume content or cancel. Your design settings and target job description stay as they are."
+    : "This is a best-effort reading of the file's text. Check each section below, then replace your current resume content or cancel. Your design settings and target job description stay as they are.";
 
   return (
     <Modal
       open={open}
       onClose={onCancel}
-      eyebrow="Import preview · nothing changed yet"
+      eyebrow={eyebrow}
       title={title}
-      description="This is a best-effort reading of the file's text. Check each section below, then replace your current resume content or cancel. Your design settings and target job description stay as they are."
+      description={description}
       size="lg"
       closeLabel="Cancel import"
       footer={
@@ -228,7 +241,7 @@ export function ImportPreviewModal({
                 <AlertTriangle size={15} />
               </span>
               <div>
-                <h3 className="import-warn-title">Check these before applying</h3>
+                <h3 className="import-warn-title">Notes from this import — check before applying</h3>
                 <ul className="import-warn-list">
                   {warnings.map((warning) => (
                     <li key={warning}>{warning}</li>

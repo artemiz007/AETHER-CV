@@ -16,7 +16,7 @@ import { IntroScreen } from "@/components/ui/IntroScreen";
 import { Toast } from "@/components/ui/Toast";
 import { analyzeResume } from "@/lib/atsAnalyzer";
 import { countWords, getAllBullets } from "@/lib/resumeDisplay";
-import type { ParsedResume } from "@/lib/resumeTextParser";
+import type { ImportSource, ParsedResume } from "@/lib/resumeTextParser";
 import { cn } from "@/lib/utils";
 import { useResumeStore } from "@/store/useResumeStore";
 import type { EnhanceRequest, ResumeData, ToastMessage, ToastTone } from "@/types/resume";
@@ -66,7 +66,11 @@ function Workspace() {
   const [mobilePane, setMobilePane] = useState<"editor" | "preview">("editor");
   const [enhanceRequest, setEnhanceRequest] = useState<EnhanceRequest | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
-  const [importPreview, setImportPreview] = useState<{ parsed: ParsedResume; fileName: string } | null>(null);
+  const [importPreview, setImportPreview] = useState<{
+    parsed: ParsedResume;
+    fileName: string;
+    source: ImportSource;
+  } | null>(null);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [introOpen, setIntroOpen] = useState(false);
   const [toast, setToast] = useState<ToastMessage | null>(null);
@@ -144,13 +148,16 @@ function Workspace() {
   const handleOpenAbout = useCallback(() => setAboutOpen(true), []);
   const handleOpenIntro = useCallback(() => setIntroOpen(true), []);
 
-  const handlePreviewImport = useCallback((parsed: ParsedResume, fileName: string) => {
-    setImportPreview({ parsed, fileName });
-  }, []);
+  const handlePreviewImport = useCallback(
+    (parsed: ParsedResume, fileName: string, source: ImportSource = "text") => {
+      setImportPreview({ parsed, fileName, source });
+    },
+    [],
+  );
 
   const handleConfirmImport = useCallback(() => {
     if (!importPreview) return;
-    const { parsed, fileName } = importPreview;
+    const { parsed, fileName, source } = importPreview;
     const state = useResumeStore.getState();
     // Apply the extracted content but keep the visitor's layout settings and target job description.
     state.importSnapshot({ data: parsed.data, design: state.design, targetJD: state.targetJD });
@@ -160,9 +167,10 @@ function Workspace() {
     const roles = parsed.data.experience.length;
     const skills = parsed.data.skills.length;
     const name = parsed.data.profile.fullName.trim() || "Untitled resume";
-    const notes = parsed.warnings.length > 0 ? " Some fields need a quick check — see the editor." : "";
+    const notes = parsed.warnings.length > 0 ? " Check the import notes for what needs a review." : "";
+    const via = source === "jsonresume" ? " (converted from JSON Resume)" : "";
     notify(
-      `Imported “${name}” from ${fileName}: ${roles} role${roles === 1 ? "" : "s"}, ${skills} skill${skills === 1 ? "" : "s"}.${notes}`,
+      `Imported “${name}” from ${fileName}${via}: ${roles} role${roles === 1 ? "" : "s"}, ${skills} skill${skills === 1 ? "" : "s"}.${notes}`,
       "success",
     );
   }, [importPreview, notify]);
@@ -255,6 +263,7 @@ function Workspace() {
       <ImportPreviewModal
         parsed={importPreview?.parsed ?? null}
         fileName={importPreview?.fileName ?? ""}
+        source={importPreview?.source ?? "text"}
         onCancel={() => setImportPreview(null)}
         onConfirm={handleConfirmImport}
       />

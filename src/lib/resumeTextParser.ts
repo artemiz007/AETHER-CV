@@ -26,6 +26,9 @@ export class ResumeTextError extends Error {
   }
 }
 
+/** Where an import came from: extracted document text, or a converted JSON Resume file. */
+export type ImportSource = "text" | "jsonresume";
+
 export interface ParsedResume {
   data: ResumeData;
   warnings: string[];

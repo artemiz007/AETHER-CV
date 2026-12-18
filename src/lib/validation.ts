@@ -32,6 +32,7 @@ import {
   VIEW_IDS,
 } from "./design";
 import { makeId } from "./utils";
+import { convertJsonResume, isJsonResumeDocument } from "./jsonResume";
 
 export class ResumeValidationError extends Error {
   constructor(message: string) {
@@ -411,7 +412,7 @@ function looksLikeResumeData(record: Dict): boolean {
 
 /** True when the object looks like a JSON Resume (jsonresume.org) document. */
 function looksLikeJsonResume(record: Dict): boolean {
-  return "basics" in record || "work" in record || "volunteer" in record || "certificates" in record;
+  return isJsonResumeDocument(record);
 }
 
 function keysPreview(record: Dict): string {
@@ -471,10 +472,18 @@ export function parseImportPayload(raw: unknown): ResumeSnapshot {
     throw new ResumeValidationError(
       `This backup uses schema version ${String(raw.schemaVersion)}, but this app reads version ${SCHEMA_VERSION} exports.`,
     );
-  } else if (looksLikeJsonResume(raw) && !("profile" in raw)) {
-    throw new ResumeValidationError(
-      `This file looks like a JSON Resume document (it has ${keysPreview(raw)}), which uses different field names. ${EXPECTED_SHAPE} To bring it in, export a backup from the app, then move your details into "snapshot" → "data": "basics.name" becomes "profile.fullName", "basics.email" becomes "profile.email", "work[i]" becomes "experience[i]" (with "position" → "role", "name" → "company", "summary" → "bullets" as a list of { "text": "..." }), and "skills[i].name" becomes "skills[i].name" with a "category".`,
-    );
+  } else if (looksLikeJsonResume(raw)) {
+    // JSON Resume (jsonresume.org) documents use different field names; convert them to AETHER's structure.
+    try {
+      const parsed = convertJsonResume(raw);
+      return { data: parsed.data, design: { ...DEFAULT_DESIGN }, targetJD: "" };
+    } catch (error) {
+      throw new ResumeValidationError(
+        error instanceof Error && error.message
+          ? error.message
+          : "The JSON Resume file could not be converted. Nothing was changed.",
+      );
+    }
   } else if (looksLikeResumeData(raw)) {
     // Bare resume data (the contents of "data") — wrap it so the rest of the pipeline can read it.
     candidate = { data: raw };
