@@ -4612,10 +4612,14 @@ button:disabled {
 }
 
 @media (max-width: 1023px) {
-  /* One pane at a time: no divider between panes, and the mobile tabs follow the chosen hand. */
+  /*
+   * Mobile view is single-pane, so handedness does not apply there: the Hand switch
+   * is hidden, a saved "right" preference must not reserve a second grid track, the
+   * divider is dropped, and the mobile tabs always read Editor → Live preview.
+   */
+  .hand-switch-wrap { display: none; }
+  .app-shell[data-editor-side="right"] .workspace { grid-template-columns: minmax(0, 1fr); }
   .app-shell[data-editor-side="right"] .editor-slot { border-left: 0; }
-  .app-shell[data-editor-side="right"] .mobile-switch-btn[data-pane="preview"] { order: 1; }
-  .app-shell[data-editor-side="right"] .mobile-switch-btn[data-pane="editor"] { order: 2; }
 }
 
 @media (max-width: 720px) {
@@ -5287,8 +5291,8 @@ body {
   }
 
   .topbar .telemetry { order: 1; }
-  .topbar .hand-switch-wrap { order: 2; margin-left: auto; }
-  .topbar .theme-switch-wrap { order: 3; }
+  /* The Hand switch is hidden below 1024px, so the Theme switch takes the right-aligned slot. */
+  .topbar .theme-switch-wrap { order: 3; margin-left: auto; }
   .topbar .top-actions {
     order: 4;
     flex: 1 1 100%;
@@ -5308,7 +5312,7 @@ body {
 }
 
 @media (max-width: 480px) {
-  /* Brand mark only (it still opens the intro) so four glass controls fit on the first row. */
+  /* Brand mark only (it still opens the intro) so brand, telemetry and Theme switch fit on the first row. */
   .topbar .brand-copy { display: none; }
   .topbar .telemetry { padding: 3px; }
 }

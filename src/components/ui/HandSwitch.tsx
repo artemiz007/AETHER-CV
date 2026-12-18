@@ -35,8 +35,12 @@ const HAND_OPTIONS: {
  * HandSwitch — a two-key, pointer-tilted switch that mirrors the workspace for
  * left- and right-handed use. "Left" keeps the editor on the left of the
  * preview (the default); "Right" moves the editor to the right, so the live
- * preview sits under the hand that is not typing. On phones the Editor and
- * Live preview tabs swap order to match.
+ * preview sits under the hand that is not typing.
+ *
+ * Desktop / wide view only: below 1024px the workspace is single-pane, so
+ * `globals.css` hides `.hand-switch-wrap` and resets the mirrored grid. The
+ * choice saved here simply takes effect again when both panes are visible,
+ * and the mobile Editor / Live preview tabs always keep their default order.
  *
  * The choice is stored in localStorage (src/lib/layoutPrefs.ts) and owned by
  * ResumeStudio, which also sets `data-editor-side` on `.app-shell` for the CSS
