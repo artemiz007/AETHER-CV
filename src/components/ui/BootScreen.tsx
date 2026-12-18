@@ -3,7 +3,7 @@
 import { motion, type Variants } from "framer-motion";
 import { Check } from "lucide-react";
 import { BrandMark } from "./BrandMark";
-import { DURATIONS, EASINGS, SPRINGS, STAGGER } from "@/lib/motion/motion-tokens";
+import { DURATIONS, EASINGS, SPRINGS } from "@/lib/motion/motion-tokens";
 
 /**
  * Boot steps shown while the local workspace rehydrates. They are a status
@@ -14,12 +14,22 @@ const BOOT_STEPS = [
   { code: "01", label: "Local workspace link", detail: "aether-cv-v1" },
   { code: "02", label: "Validating snapshot", detail: "schema v1" },
   { code: "03", label: "Hydrating editor state", detail: "content · layout" },
-  { code: "04", label: "Calibrating live canvas", detail: "editorial · chronicle · matrix" },
+  { code: "04", label: "Calibrating live canvas", detail: "five layouts · live" },
 ];
+
+/**
+ * Boot intro timing. The curtain is held for MIN_BOOT_MS (1500 ms in
+ * ResumeStudio), so the brand, subtitle, four steps and bar are paced to fill
+ * that hold instead of finishing in the first 400 ms.
+ */
+const BOOT_DELAY = 0.24;
+const BOOT_STAGGER = 0.16;
+/** Each startup step lands 130 ms after the previous one. */
+const STEP_STAGGER = 0.13;
 
 const rootVariants: Variants = {
   initial: {},
-  animate: { transition: { staggerChildren: STAGGER.base, delayChildren: 0.08 } },
+  animate: { transition: { staggerChildren: BOOT_STAGGER, delayChildren: BOOT_DELAY } },
   exit: {
     opacity: 0,
     scale: 1.012,
@@ -33,6 +43,13 @@ const stepVariants: Variants = {
   exit: { opacity: 0, y: -5, transition: { duration: DURATIONS.instant, ease: EASINGS.in } },
 };
 
+/** Container for the step list: children cascade through STEP_STAGGER. */
+const listVariants: Variants = {
+  initial: {},
+  animate: { transition: { staggerChildren: STEP_STAGGER } },
+  exit: { opacity: 0, y: -5, transition: { duration: DURATIONS.instant, ease: EASINGS.in } },
+};
+
 const markVariants: Variants = {
   initial: { opacity: 0, y: 12, scale: 0.94 },
   animate: { opacity: 1, y: 0, scale: 1, transition: SPRINGS.studio },
@@ -41,7 +58,7 @@ const markVariants: Variants = {
 
 const barVariants: Variants = {
   initial: { opacity: 0, scaleX: 0.6 },
-  animate: { opacity: 1, scaleX: 1, transition: { duration: DURATIONS.slow, ease: EASINGS.out, delay: 0.1 } },
+  animate: { opacity: 1, scaleX: 1, transition: { duration: DURATIONS.slow, ease: EASINGS.out, delay: 0.04 } },
   exit: { opacity: 0, transition: { duration: DURATIONS.instant, ease: EASINGS.in } },
 };
 
@@ -82,7 +99,7 @@ export function BootScreen() {
         Restoring your local workspace
       </motion.p>
 
-      <ul className="boot-steps" aria-label="Startup sequence">
+      <motion.ul className="boot-steps" aria-label="Startup sequence" variants={listVariants}>
         {BOOT_STEPS.map((step) => (
           <motion.li key={step.code} className="boot-step" variants={stepVariants}>
             <span className="boot-step-icon" aria-hidden="true">
@@ -97,7 +114,7 @@ export function BootScreen() {
             </span>
           </motion.li>
         ))}
-      </ul>
+      </motion.ul>
 
       <motion.div className="boot-bar" aria-hidden="true" variants={barVariants}>
         <span className="boot-bar-fill" />
