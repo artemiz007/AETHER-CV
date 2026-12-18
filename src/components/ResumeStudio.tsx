@@ -12,12 +12,14 @@ import { MotionProvider } from "@/components/motion/MotionProvider";
 import { SpatialStage } from "@/components/motion/SpatialStage";
 import { StudioTransition } from "@/components/motion/StudioTransition";
 import { TopBar } from "@/components/TopBar";
+import { PwaRegistrar } from "@/components/PwaRegistrar";
 import { AboutDialog } from "@/components/ui/AboutDialog";
 import { BootScreen } from "@/components/ui/BootScreen";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { IntroScreen } from "@/components/ui/IntroScreen";
 import { Toast } from "@/components/ui/Toast";
 import { analyzeResume } from "@/lib/atsAnalyzer";
+import { APP_THEME_META, appThemeColor, type AppThemeMode } from "@/lib/appTheme";
 import { BOOT_HOLD_MS } from "@/lib/boot-timing";
 import { readEditorSide, writeEditorSide, type EditorSide } from "@/lib/layoutPrefs";
 import { countWords, getAllBullets } from "@/lib/resumeDisplay";
@@ -71,6 +73,8 @@ function Workspace() {
   const clearAll = useResumeStore((state) => state.clearAll);
 
   const [editorTab, setEditorTab] = useState<EditorTab>("content");
+  const themeMode = useResumeStore((state) => state.themeMode);
+  const setThemeMode = useResumeStore((state) => state.setThemeMode);
   const [editorSide, setEditorSide] = useState<EditorSide>("left");
   const [mobilePane, setMobilePane] = useState<"editor" | "preview">("editor");
   const [sectionFocus, setSectionFocus] = useState<SectionId | null>(null);
@@ -125,6 +129,15 @@ function Workspace() {
       // Phones show one pane at a time; keep the open pane, only the tab order flips.
     },
     [notify],
+  );
+
+  const handleThemeModeChange = useCallback(
+    (mode: AppThemeMode) => {
+      setThemeMode(mode);
+      const meta = APP_THEME_META[mode];
+      notify(`${meta.label} theme on — ${meta.hint.charAt(0).toLowerCase()}${meta.hint.slice(1)}.`, "info");
+    },
+    [setThemeMode, notify],
   );
 
   const handleOpenAts = useCallback(() => {
@@ -221,6 +234,8 @@ function Workspace() {
           onOpenIntro={handleOpenIntro}
           editorSide={editorSide}
           onEditorSideChange={handleEditorSideChange}
+          themeMode={themeMode}
+          onThemeModeChange={handleThemeModeChange}
         />
 
         <div className="mobile-switch" role="tablist" aria-label="Workspace pane">
@@ -341,6 +356,16 @@ function Workspace() {
 export default function ResumeStudio() {
   const [hydrated, setHydrated] = useState(false);
   const [settled, setSettled] = useState(false);
+  const themeMode = useResumeStore((state) => state.themeMode);
+
+  // Apply the app theme (night | dark | black) to <html> and keep the browser's theme-color in sync.
+  // The inline script in layout.tsx sets the attribute before first paint; this effect is the source of
+  // truth after every change (including the value restored from localStorage on rehydrate).
+  useEffect(() => {
+    document.documentElement.dataset.theme = themeMode;
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    if (meta) meta.content = appThemeColor(themeMode);
+  }, [themeMode]);
 
   useEffect(() => {
     let active = true;
@@ -374,6 +399,8 @@ export default function ResumeStudio() {
     <MotionProvider>
       <MotionConfig reducedMotion="user">
         <div className="studio-root">
+          {/* Registers public/sw.js in production builds (offline app shell; never touches resume data). */}
+          <PwaRegistrar />
           {/* `initial` lets the boot curtain's staggered steps play on first load;
               the default (off) keeps the studio itself from replaying entrances. */}
           <StudioTransition variant="wait" initial>

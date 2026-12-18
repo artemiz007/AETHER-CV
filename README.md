@@ -13,6 +13,8 @@ A futuristic, telemetry-driven resume studio. Edit on the left, watch the live r
 
 - **Split workspace** — a structured editor with three tabs (**Content**: accordions for identity, summary, impact metrics, experience, projects, education, and skills; **Style**: the design deck for layout, paper theme, density, typeface, size and mode; **ATS match**: analyzer, Perfect CV checklist and the score badge) beside a live canvas. Below `lg` widths the two panes switch with a tabbed toggle.
 - **Left / right hand switch** — a two-key **Hand** switch in the top bar mirrors the workspace: **Left** (default) keeps the editor on the left of the preview, **Right** moves the editor to the right so the preview sits on the left. On phones below `lg` the Editor / Live preview tabs swap order to match. The choice is saved in `localStorage` (`aether-cv-hand-v1`, `src/lib/layoutPrefs.ts`), is independent of the resume snapshot (not exported, survives Clear all), and applies through `data-editor-side` on `.app-shell` in `globals.css` — the panes are reordered with grid `order`, never remounted, so scroll position and focus are kept.
+- **Liquid Glass interface & three app themes** — the shell (top bar, telemetry bar, switches, segmented controls, accordion cards, modals, toasts, intro) is built from frosted glass surfaces with specular edge highlights, while the editor column, inputs and modals stay high-opacity so text keeps its contrast. A compact **Night / Dark / Black** switch in the top bar changes the app chrome only: *Night* (deep indigo-slate glass), *Dark* (neutral slate-charcoal) or *Black* (true OLED black). The choice is saved with the workspace preferences (`themeMode` in `aether-cv-v1`, not part of the exported resume), applied as `data-theme` on `<html>` before first paint by a tiny inline script (no flash), and mirrored to the browser's `theme-color`. Resume paper themes are separate and never follow the app theme; print output is always flat.
+- **Installable PWA with offline app shell** — a web app manifest (`/manifest.webmanifest`), 192/512 px icons plus maskable variants, an Apple touch icon, and a service worker (`/sw.js`) that precaches the shell and caches hashed `_next/static/` assets as they are used. In Chromium browsers an **Install App** button appears in the top bar once the browser offers installation; the app then opens in its own window and starts offline. The service worker only handles static files — resume data stays in `localStorage` and is never sent or cached by it.
 - **Five resume layouts** — *Executive Editorial* (structured and ATS-safe), *Chronicle Timeline* (career trajectory and milestones), *Impact Matrix* (bento grid built around outcomes), *Spotlight Sidebar* (tinted, photo-led left rail beside a wider main column), and *Classic Ledger* (centred, ruled, single-column traditional format). Switching animates with a 3D flip and respects `prefers-reduced-motion`.
 - **Profile photo with a built-in cropper** — upload a JPG, PNG, or WebP in Identity and crop it in a modal editor: drag to reposition, zoom, rotate in 90° steps, and preview the exact frame before applying. The square crop is stored locally as a compact JPEG data URL (512 px, under ~900 KB, re-croppable later); nothing is uploaded. Photo frame shape (circle, rounded, square) and size (small, medium, large) are set in the design deck, and the portrait appears in all five layouts and in the printed PDF.
 - **Typography controls** — six typefaces (Inter, Space Grotesk, Manrope, Lora, Georgia, JetBrains Mono), a global text size, line spacing, and an independent size multiplier for each of the six sections. Every control shows resolved values as you change them (body `13.4px`, name `40px`, leading `1.55`, section `104% · 13.9px`), and the deck summarises the active typeface and sizes. Density presets stay independent: size and spacing multipliers stack on top of Compact / Balanced / Airy.
@@ -57,6 +59,9 @@ Greeting and About overlays are ordinary React components (`src/components/ui/In
 | Text size, line spacing, section sizes | `TYPOGRAPHY_LIMITS` in `src/lib/design.ts` | Ranges: text 0.86–1.2, leading 0.90–1.15, section 0.78–1.30. Density px values live in `DENSITY_BASE` and the matching `.density-*` CSS rules — keep both in sync. |
 | Section scaling | `.rv-sec-body.rv-sec-<id>` in `src/app/resume.css` | Each view wraps a section in `.rv-sec-body rv-sec-<id>`; the inline `--sec-<id>` variable multiplies the sheet's body size, and em-based rules cascade. |
 | Paper themes & accents | `THEME_OPTIONS` / `ACCENT_OPTIONS` in `src/lib/design.ts` + `.theme-*` / `.accent-*` rules in `src/app/resume.css` | Print output stays Editorial / Crisp / cyan regardless. |
+| App themes (Night / Dark / Black) | `APP_THEMES` / `APP_THEME_META` in `src/lib/appTheme.ts`; tokens under `:root`, `html[data-theme="dark"]`, `html[data-theme="black"]` at the end of `src/app/globals.css` | Chrome only — the resume sheet sets its own `--ink` / `--panel` / `--muted` inside `.resume-sheet`, so paper never follows the app theme. `appThemeColor(mode)` feeds `<meta name="theme-color">`; update `layout.tsx` `viewport.themeColor` if the Night background changes. |
+| Glass surfaces | `--glass-*`, `--spec-*`, `--field-bg`, `--topbar-bg`, `--scrim` tokens and `.glass-panel` / `.glass-pill` / `.glass-hairline` utilities at the end of `src/app/globals.css` | Keep blur off inputs, the editor column and the resume sheet; a final `@media print` block zeroes `backdrop-filter`, shadows and filters on every glass class. |
+| PWA icons | `scripts/generate_icons.py` → `public/icons/{icon-192,icon-512,icon-maskable-192,icon-maskable-512,apple-touch-icon}.png` | Pure-stdlib Python (`python3 scripts/generate_icons.py`), regenerates every PNG from the `icon.svg` colours. Manifest and icon links are emitted by `src/app/manifest.ts` and `src/app/layout.tsx` with the base path applied. |
 | Custom accent colour | `accentCssVars()` in `src/lib/design.ts` | Applied as inline `--accent*` / `--tint*` variables on the sheet when the accent is `custom`; contrast-adjusted per paper. |
 | Photo limits | `PHOTO_*` constants in `src/lib/photo.ts` | Inputs up to 16 MB are accepted, decoded, cropped to a 512 px square JPEG (quality steps down until under `PHOTO_DATA_URL_MAX`), and stored as a data URL. |
 | Donation box | `SUPPORT_CONFIG` in `src/lib/support.ts` | Set `enabled: true` and paste `https://` links (Ko-fi, Buy Me a Coffee, GitHub Sponsors, custom) and/or a UPI id. Only https links are rendered; the box opens them in a new tab and never processes payments. |
@@ -116,14 +121,18 @@ A sample profile (Maya Chen, Senior Product Engineer) and a sample job descripti
 
 ```
 src/
-  app/                 layout, page, global styles, resume + print stylesheet
+  app/                 layout, page, manifest.ts (PWA manifest), global styles, resume + print stylesheet
   components/
     editor/            accordion forms, ATS panel, design deck, enhance modal
     canvas/            resume sheet, toolbar, print document, five views (Executive, Chronicle, Matrix, Spotlight, Ledger)
     motion/            MotionProvider, TiltCard3D, SpatialStage, StudioTransition
-    ui/                modal, toasts, form controls, confirm dialog, boot + intro, donate box, primitives
+    ui/                modal, toasts, form controls, confirm dialog, boot + intro, donate box, primitives,
+                       ThemeSwitch, HandSwitch, InstallAppButton
+    PwaRegistrar.tsx   registers public/sw.js (production only) and captures the install prompt
+  hooks/               useInstallPrompt.ts (browser install prompt via useSyncExternalStore)
   lib/                 ATS analyzer, perfect-CV checklist, validation, sample data, display helpers,
-                       photo crop helpers, donation config (support.ts)
+                       photo crop helpers, donation config (support.ts), appTheme.ts, installPrompt.ts,
+                       layoutPrefs.ts
     motion/            motion-tokens.ts — springs, easings, durations, stagger, tilt/spatial limits
   store/               Zustand store with localStorage persistence
   types/               shared resume and design types
@@ -134,7 +143,8 @@ src/
 
 - **Static export.** `next.config.mjs` sets `output: "export"`, so the build produces plain HTML, CSS, JS, and fonts in `out/` — deployable to any static host.
 - **Subpath hosting.** Set `NEXT_PUBLIC_BASE_PATH` to serve from a subpath (for example `/AETHER-CV` for GitHub Pages project sites). Leave it unset for root hosting.
-- **Store.** `useResumeStore` holds `data`, `design`, and `targetJD`. Only those three are persisted; on load the snapshot is validated and migrated rather than trusted blindly.
+- **Store.** `useResumeStore` holds `data`, `design`, `targetJD`, and the app preference `themeMode`. All four are persisted under `aether-cv-v1` (the theme is validated with `parseAppTheme` and falls back to `night`); on load the resume snapshot is validated and migrated rather than trusted blindly. The app theme, like the hand switch, is not part of the exported resume and survives *Clear all*.
+- **PWA and offline shell.** `src/app/manifest.ts` is a static route handler (`/manifest.webmanifest`) that prefixes `id`, `start_url`, `scope` and icon URLs with `NEXT_PUBLIC_BASE_PATH`. `public/sw.js` is copied verbatim to `out/sw.js`; all of its URLs are relative to the worker, so the same file works at `/` and at `/AETHER-CV/`. It never caches or transmits resume data, skips non-GET, Range and cross-origin requests, uses network-first for navigations and cache-first for hashed assets. Registration is production-only (`PwaRegistrar.tsx`), after `load`, with `updateViaCache: "none"`; bump `VERSION` in `public/sw.js` to invalidate the shell cache. `src/lib/installPrompt.ts` captures `beforeinstallprompt` from root mount (before the top bar exists) so `InstallAppButton` can show it later.
 - **ATS engine.** `src/lib/atsAnalyzer.ts` uses transparent heuristics (quantified bullets, opening action verbs, contact fields, keyword overlap with the job description, and average words per bullet). It is a writing aid, not a guarantee of how any specific applicant tracking system will parse your resume.
 
 ## Deploying
@@ -154,6 +164,8 @@ Then in **Settings → Pages**, set the source to *Deploy from a branch* → `gh
 ## Browser support
 
 Current versions of Chrome, Edge, Firefox, and Safari on desktop and mobile. Print / Save PDF uses the browser's print dialog; choose "Save as PDF" as the destination.
+
+**Installing as an app.** In Chromium browsers (Chrome, Edge, Chrome for Android) an **Install App** button appears in the top bar once the browser offers installation; use it or the install icon in the address bar. On iOS/iPadOS use *Share → Add to Home Screen* (the manifest and `apple-touch-icon` are already wired). Firefox desktop does not fire `beforeinstallprompt`, so the button stays hidden there and the app runs as a normal website. Service workers and installation require HTTPS (or `localhost`).
 
 ## License
 

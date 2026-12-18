@@ -5,6 +5,8 @@ import { motion } from "framer-motion";
 import { Download, Info, LoaderCircle, Printer, Upload } from "lucide-react";
 import { BrandMark } from "@/components/ui/BrandMark";
 import { HandSwitch } from "@/components/ui/HandSwitch";
+import { InstallAppButton } from "@/components/ui/InstallAppButton";
+import { ThemeSwitch } from "@/components/ui/ThemeSwitch";
 import { APP_NAME, APP_VERSION, SCHEMA_VERSION } from "@/lib/design";
 import { createExportEnvelope, parseImportPayload, ResumeValidationError } from "@/lib/validation";
 import {
@@ -16,6 +18,7 @@ import {
 import { parseResumeText, ResumeTextError, type ImportSource, type ParsedResume } from "@/lib/resumeTextParser";
 import { convertJsonResume, isJsonResumeDocument } from "@/lib/jsonResume";
 import { DETENTS, SPRINGS } from "@/lib/motion/motion-tokens";
+import type { AppThemeMode } from "@/lib/appTheme";
 import type { EditorSide } from "@/lib/layoutPrefs";
 import { formatCount, isoDateStamp, slugify } from "@/lib/utils";
 import { useResumeStore } from "@/store/useResumeStore";
@@ -58,6 +61,8 @@ export function TopBar({
   onOpenIntro,
   editorSide,
   onEditorSideChange,
+  themeMode,
+  onThemeModeChange,
 }: {
   data: ResumeData;
   report: AtsReport;
@@ -71,6 +76,9 @@ export function TopBar({
   /** Which side the editor pane sits on (left/right hand switch). */
   editorSide: EditorSide;
   onEditorSideChange: (side: EditorSide) => void;
+  /** App appearance (Night / Dark / Black) for the glass surfaces. */
+  themeMode: AppThemeMode;
+  onThemeModeChange: (mode: AppThemeMode) => void;
 }) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [importing, setImporting] = useState(false);
@@ -269,6 +277,8 @@ export function TopBar({
 
       <HandSwitch side={editorSide} onChange={onEditorSideChange} />
 
+      <ThemeSwitch mode={themeMode} onChange={onThemeModeChange} />
+
       <div className="top-actions" role="group" aria-label="Resume file actions">
         <motion.button
           type="button"
@@ -302,6 +312,7 @@ export function TopBar({
           <Download size={15} aria-hidden="true" />
           <span className="top-btn-label">Export</span>
         </motion.button>
+        <InstallAppButton onNotify={onNotify} />
         <motion.button
           type="button"
           whileHover={DETENTS.hoverSubtle}
