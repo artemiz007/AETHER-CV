@@ -31,6 +31,7 @@ import {
   type AppThemeMode,
 } from "@/lib/appTheme";
 import { BOOT_HOLD_MS, BOOT_HYDRATE_FAILSAFE_MS } from "@/lib/boot-timing";
+import { markIntroSeen, shouldShowIntro } from "@/lib/introPref";
 import { readEditorSide, writeEditorSide, type EditorSide } from "@/lib/layoutPrefs";
 import { countWords, getAllBullets } from "@/lib/resumeDisplay";
 import type { ImportSource, ParsedResume } from "@/lib/resumeTextParser";
@@ -50,8 +51,6 @@ const SPRING = SPRINGS.studio;
 // The boot hold (BOOT_HOLD_MS, src/lib/boot-timing.ts) is the minimum time the curtain stays up so its
 // staggered steps can be read and the loading bar can reach 100%; skipped for reduced motion.
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-// The intro greeting is shown on a visitor's first visit and can be replayed from the brand or the About dialog.
-const INTRO_STORAGE_KEY = "aether-cv-intro-v1";
 
 function computeCompletion(data: ResumeData): number {
   let earned = 0;
@@ -105,7 +104,14 @@ function Workspace() {
     source: ImportSource;
   } | null>(null);
   const [aboutOpen, setAboutOpen] = useState(false);
-  const [introOpen, setIntroOpen] = useState(false);
+  // The intro greeting opens with the workspace's first render on a first visit, so it is already
+  // covering the screen the moment the boot curtain finishes leaving (no effect-driven lag and no
+  // frame of the studio before it). `instant` keeps its backdrop opaque on that first open;
+  // replays from the brand mark or the About dialog fade in over the studio instead.
+  const [intro, setIntro] = useState(() => {
+    const firstVisit = typeof window !== "undefined" && shouldShowIntro();
+    return { open: firstVisit, instant: firstVisit };
+  });
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const toastTimer = useRef<number | null>(null);
 
@@ -259,26 +265,13 @@ function Workspace() {
     window.print();
   }, []);
 
-  // First visit in this browser: greet with the intro overlay. Runs after hydration so SSR output stays stable.
-  useEffect(() => {
-    try {
-      if (window.localStorage.getItem(INTRO_STORAGE_KEY) !== "seen") setIntroOpen(true);
-    } catch {
-      setIntroOpen(true);
-    }
-  }, []);
-
   const handleEnterStudio = useCallback(() => {
-    setIntroOpen(false);
-    try {
-      window.localStorage.setItem(INTRO_STORAGE_KEY, "seen");
-    } catch {
-      /* storage unavailable (private mode): the intro simply shows again next time */
-    }
+    setIntro({ open: false, instant: false });
+    markIntroSeen();
   }, []);
 
   const handleOpenAbout = useCallback(() => setAboutOpen(true), []);
-  const handleOpenIntro = useCallback(() => setIntroOpen(true), []);
+  const handleOpenIntro = useCallback(() => setIntro({ open: true, instant: false }), []);
 
   const handlePreviewImport = useCallback(
     (parsed: ParsedResume, fileName: string, source: ImportSource = "text") => {
@@ -438,7 +431,12 @@ function Workspace() {
         onConfirm={handleConfirmClear}
       />
 
-      <IntroScreen open={introOpen} onEnter={handleEnterStudio} onOpenAbout={handleOpenAbout} />
+      <IntroScreen
+        open={intro.open}
+        instant={intro.instant}
+        onEnter={handleEnterStudio}
+        onOpenAbout={handleOpenAbout}
+      />
 
       <AboutDialog
         open={aboutOpen}

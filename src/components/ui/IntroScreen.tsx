@@ -16,10 +16,17 @@ const HIGHLIGHTS = [
 
 export function IntroScreen({
   open,
+  instant = false,
   onEnter,
   onOpenAbout,
 }: {
   open: boolean;
+  /**
+   * First open right after the boot curtain: the backdrop starts fully opaque so the
+   * greeting takes over the screen immediately, while the card and highlights still
+   * spring in. Replays from the brand or About fade the backdrop in over the studio.
+   */
+  instant?: boolean;
   onEnter: () => void;
   onOpenAbout: () => void;
 }) {
@@ -45,7 +52,7 @@ export function IntroScreen({
           role="dialog"
           aria-modal="true"
           aria-labelledby="intro-title"
-          initial={{ opacity: 0 }}
+          initial={{ opacity: instant ? 1 : 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0, transition: { duration: DURATIONS.exit - 0.02, ease: EASINGS.in } }}
           transition={{ duration: DURATIONS.base }}
