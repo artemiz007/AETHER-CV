@@ -10,7 +10,9 @@ import type {
   PaperSize,
   PhotoShape,
   PhotoSize,
+  PrintLayout,
   Profile,
+  ProfileLink,
   ProjectItem,
   ResumeData,
   ResumeSnapshot,
@@ -62,6 +64,7 @@ const LIMITS = {
   skills: 150,
   projects: 30,
   metrics: 20,
+  profiles: 12,
 } as const;
 
 function isRecord(value: unknown): value is Dict {
@@ -87,6 +90,7 @@ const LEAF_LABELS: Record<string, string> = {
   location: "location",
   website: "website",
   linkedin: "LinkedIn URL",
+  url: "profile link",
   summary: "summary",
   role: "role title",
   company: "company",
@@ -118,6 +122,7 @@ const LIST_LABELS: Record<string, string> = {
   sectionOrder: "section order item",
   hiddenSections: "hidden section item",
   bullets: "bullet",
+  profiles: "profile link",
 };
 
 function capitalize(text: string): string {
@@ -223,6 +228,20 @@ function oneOf<T extends string>(
   );
 }
 
+function parseProfileLinks(raw: unknown): ProfileLink[] {
+  if (raw === undefined || raw === null) return [];
+  const seen = new Set<string>();
+  return asArray(raw, "profile.profiles", LIMITS.profiles).map((entry, index) => {
+    const path = `profile.profiles[${index}]`;
+    const r = asRecord(entry, path);
+    return {
+      id: readId(r.id, `${path}.id`, "link", seen),
+      label: optionalString(r.label, `${path}.label`, TEXT_LIMITS.short),
+      url: asString(r.url, `${path}.url`, TEXT_LIMITS.medium),
+    };
+  });
+}
+
 function parseProfile(raw: unknown): Profile {
   const r = asRecord(raw, "profile");
   return {
@@ -233,6 +252,7 @@ function parseProfile(raw: unknown): Profile {
     location: optionalString(r.location, "profile.location", TEXT_LIMITS.short),
     website: optionalString(r.website, "profile.website", TEXT_LIMITS.medium),
     linkedin: optionalString(r.linkedin, "profile.linkedin", TEXT_LIMITS.medium),
+    profiles: parseProfileLinks(r.profiles),
     summary: optionalString(r.summary, "profile.summary", TEXT_LIMITS.summary),
     photo: parsePhoto(r.photo),
   };
@@ -343,6 +363,7 @@ function parseExperience(raw: unknown): ExperienceItem[] {
       startDate: optionalString(r.startDate, `${path}.startDate`, 20),
       endDate: optionalString(r.endDate, `${path}.endDate`, 20),
       current: r.current === true,
+      hidden: r.hidden === true ? true : undefined,
       bullets: parseBullets(r.bullets ?? [], `${path}.bullets`, seenBullets),
     };
   });
@@ -431,6 +452,28 @@ function parseHiddenSections(raw: unknown): SectionId[] {
   return Array.from(hidden);
 }
 
+function parseSectionList(raw: unknown, key: string): SectionId[] {
+  if (raw === undefined || raw === null) return [];
+  if (!Array.isArray(raw)) {
+    throw new ResumeValidationError(
+      `Design setting design.${key} must be a list of section ids, but it is ${kindOf(raw)}.`,
+    );
+  }
+  const out: SectionId[] = [];
+  for (const entry of raw) {
+    if (typeof entry === "string" && (SECTION_IDS as string[]).includes(entry)) out.push(entry as SectionId);
+  }
+  return Array.from(new Set(out));
+}
+
+function parsePrintLayout(raw: unknown): PrintLayout {
+  if (raw === undefined) return DEFAULT_DESIGN.printLayout;
+  if (raw === "editorial" || raw === "current") return raw;
+  throw new ResumeValidationError(
+    `Design setting design.printLayout is "${String(raw).slice(0, 24)}". Use one of: editorial, current.`,
+  );
+}
+
 function parseDesign(raw: unknown): DesignSettings {
   if (raw === undefined || raw === null) return { ...DEFAULT_DESIGN };
   const r = asRecord(raw, "design");
@@ -464,6 +507,9 @@ function parseDesign(raw: unknown): DesignSettings {
     sectionScales: parseSectionScales(r.sectionScales),
     photoShape: pick<PhotoShape>("photoShape", PHOTO_SHAPE_IDS),
     photoSize: pick<PhotoSize>("photoSize", PHOTO_SIZE_IDS),
+    printLayout: parsePrintLayout(r.printLayout),
+    breakBefore: parseSectionList(r.breakBefore, "breakBefore"),
+    keepTogether: parseSectionList(r.keepTogether, "keepTogether"),
   };
 }
 

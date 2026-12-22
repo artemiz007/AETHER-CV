@@ -10,6 +10,7 @@ import {
   countWords,
   getAllBullets,
   splitSentences,
+  visibleExperience,
   type BulletRef,
 } from "./resumeDisplay";
 import { clamp } from "./utils";
@@ -18,6 +19,7 @@ const ACTION_VERBS = new Set(
   `accelerated achieved administered advised analyzed architected audited authored automated
   balanced benchmarked built budgeted centralized championed coached collaborated commissioned
   communicated compared compiled completed composed condensed conducted consolidated constructed
+  contributed
   converted coordinated created cut debugged defined delivered deployed designed developed devised
   diagnosed directed discovered doubled drove earned educated eliminated enabled engineered enhanced
   established estimated evaluated examined exceeded executed expanded expedited facilitated
@@ -48,6 +50,20 @@ const WEAK_OPENERS: Array<{ pattern: string; label: string }> = [
   { pattern: "gave support", label: "Gave support" },
   { pattern: "in charge of", label: "In charge of" },
 ];
+
+// Concrete verb used when a weak opener is auto-fixed from the Priority fixes list.
+const WEAK_OPENER_FIXES: Record<string, string> = {
+  "responsible for": "Owned",
+  "worked on": "Delivered",
+  "helped ": "Supported",
+  "assisted ": "Supported",
+  "participated in": "Collaborated on",
+  "involved in": "Contributed to",
+  "duties included": "Managed",
+  "tasked with": "Executed",
+  "gave support": "Supported",
+  "in charge of": "Led",
+};
 
 const QUANTIFIED_RE =
   /(?:[$€£]\s?\d[\d,.]*|\b\d[\d,.]*\s?(?:%|x|k\b|m\b|b\b|ms\b|s\b|hrs?\b|hours?\b|days?\b|weeks?\b|months?\b|markets?\b|customers?\b|users?\b|accounts?\b|transactions?\b|engineers?\b|releases?\b|minutes?\b|defects?\b|clients?\b|teams?\b|squads?\b)|(?:\b(?:zero|double|triple|half|halved|doubled|tripled)\b))/i;
@@ -143,7 +159,7 @@ function findWeakOpener(text: string): string | null {
   return null;
 }
 
-function tokenize(text: string): string[] {
+export function tokenize(text: string): string[] {
   const matches = text.toLowerCase().match(TOKEN_RE) ?? [];
   return matches
     .map((token) => token.replace(/^[./-]+/, "").replace(/[./-]+$/, ""))
@@ -162,7 +178,7 @@ function isKeywordCandidate(token: string): boolean {
   return /[a-z]/.test(token);
 }
 
-function extractKeywords(jd: string, limit = 18): string[] {
+export function extractKeywords(jd: string, limit = 18): string[] {
   const counts = new Map<string, number>();
   for (const token of tokenize(jd)) {
     if (!isKeywordCandidate(token)) continue;
@@ -186,7 +202,7 @@ function buildCorpus(data: ResumeData): string {
   const parts: string[] = [
     p.headline,
     p.summary,
-    ...data.experience.flatMap((exp) => [
+    ...visibleExperience(data).flatMap((exp) => [
       exp.role,
       exp.company,
       ...exp.bullets.map((bullet) => bullet.text),
@@ -333,16 +349,28 @@ export function analyzeResume(data: ResumeData, targetJD = ""): AtsReport {
 
     if (weakOpener) {
       weakCount += 1;
+      const openerKey = WEAK_OPENERS.find((entry) => entry.label === weakOpener)?.pattern ?? "";
+      const replacement = WEAK_OPENER_FIXES[openerKey];
       issues.push({
         id: `weak-${bullet.bulletId}`,
         severity: "high",
         category: "Action verbs",
-        message: `Replace “${weakOpener}” with a concrete verb such as Led, Built, or Improved.`,
+        message: `Replace “${weakOpener}” with a concrete verb such as ${replacement ?? "Led, Built, or Improved"}.`,
         target: {
           section: "experience",
           itemId: bullet.experienceId,
           bulletId: bullet.bulletId,
         },
+        fix:
+          replacement && openerKey
+            ? {
+                kind: "replace-opener",
+                experienceId: bullet.experienceId,
+                bulletId: bullet.bulletId,
+                opener: openerKey,
+                replacement,
+              }
+            : undefined,
       });
     } else if (!firstIsVerb) {
       weakCount += 0.5;
@@ -385,10 +413,16 @@ export function analyzeResume(data: ResumeData, targetJD = ""): AtsReport {
   let contactScore = 0;
   let contactPresent = 0;
   const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.profile.email.trim());
+  const profileLinks = (data.profile.profiles ?? [])
+    .map((link) => link.url.trim())
+    .filter((url) => url.length > 0);
   for (const field of CONTACT_FIELDS) {
     const rawValue = data.profile[field.key].trim();
     let present = rawValue.length > 0;
     if (field.key === "email" && !emailValid) present = false;
+    // Extra profile links also satisfy the LinkedIn and portfolio checks.
+    if (field.key === "website" && profileLinks.length > 0) present = true;
+    if (field.key === "linkedin" && profileLinks.some((url) => /linkedin\.com/i.test(url))) present = true;
     if (present) {
       contactScore += field.weight;
       contactPresent += 1;
@@ -423,6 +457,7 @@ export function analyzeResume(data: ResumeData, targetJD = ""): AtsReport {
         severity: "low",
         category: "Keywords",
         message: `“${keyword}” appears in the target role but not in your resume. Add it only where it is genuinely true.`,
+        fix: { kind: "add-skill", skill: keyword },
       });
     }
   } else {

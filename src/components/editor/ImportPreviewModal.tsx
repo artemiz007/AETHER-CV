@@ -2,6 +2,7 @@
 
 import { AlertTriangle, CheckCircle2, FileText, Mail, MapPin, Phone, Globe, Linkedin } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
+import { profileLabel } from "@/lib/resumeDisplay";
 import type { ImportSource, ParsedResume } from "@/lib/resumeTextParser";
 
 const DATE_FMT = (value: string): string => {
@@ -56,6 +57,9 @@ export function ImportPreviewModal({
         { icon: MapPin, value: profile.location, label: "Location" },
         { icon: Linkedin, value: profile.linkedin, label: "LinkedIn" },
         { icon: Globe, value: profile.website, label: "Website" },
+        ...profile.profiles
+          .filter((link) => link.url.trim().length > 0)
+          .map((link) => ({ icon: Globe, value: link.url, label: profileLabel(link.url, link.label) })),
       ].filter((item) => item.value)
     : [];
 
@@ -68,6 +72,7 @@ export function ImportPreviewModal({
   }
 
   const isJsonResume = source === "jsonresume";
+  const isLinkedIn = source === "linkedin";
   const title = fileName
     ? isJsonResume
       ? `Review ${fileName} before importing`
@@ -75,10 +80,16 @@ export function ImportPreviewModal({
     : isJsonResume
       ? "Review the converted resume"
       : "Review the extracted resume";
-  const eyebrow = isJsonResume ? "Import preview · JSON Resume converted" : "Import preview · nothing changed yet";
+  const eyebrow = isJsonResume
+    ? "Import preview · JSON Resume converted"
+    : isLinkedIn
+      ? "Import preview · LinkedIn PDF read"
+      : "Import preview · nothing changed yet";
   const description = isJsonResume
     ? "This file is a JSON Resume document (jsonresume.org), so its fields were converted to AETHER's structure: basics → profile, work → experience, education, skills, languages, and projects. Check what was mapped below, then replace your current resume content or cancel. Your design settings and target job description stay as they are."
-    : "This is a best-effort reading of the file's text. Check each section below, then replace your current resume content or cancel. Your design settings and target job description stay as they are.";
+    : isLinkedIn
+      ? "This file looks like a LinkedIn profile PDF export, so it was read with the LinkedIn parser: the header, Summary, Experience (company, title, dates, bullets), Education, and Skills. LinkedIn layouts vary between accounts and dates — check every role, date, and bullet below, then replace your current resume content or cancel. Your design settings and target job description stay as they are."
+      : "This is a best-effort reading of the file's text. Check each section below, then replace your current resume content or cancel. Your design settings and target job description stay as they are.";
 
   return (
     <Modal

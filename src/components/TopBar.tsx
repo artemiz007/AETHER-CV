@@ -20,6 +20,7 @@ import {
 } from "@/lib/fileText";
 import { parseResumeText, ResumeTextError, type ImportSource, type ParsedResume } from "@/lib/resumeTextParser";
 import { convertJsonResume, isJsonResumeDocument } from "@/lib/jsonResume";
+import { isLinkedInResumeText, parseLinkedInResume } from "@/lib/linkedin";
 import { DETENTS, SPRINGS } from "@/lib/motion/motion-tokens";
 import type { AppAccentId, AppThemeMode } from "@/lib/appTheme";
 import type { EditorSide } from "@/lib/layoutPrefs";
@@ -227,6 +228,17 @@ export function TopBar({
     setImporting(true);
     try {
       const text = await extractTextFromFile(file, kind);
+      // LinkedIn's "Save to PDF" export has its own layout: read it with the dedicated parser,
+      // then fall back to the generic resume parser if the file does not match.
+      if (kind === "pdf" && isLinkedInResumeText(text)) {
+        try {
+          const parsed = parseLinkedInResume(text);
+          onPreviewImport(parsed, file.name, "linkedin");
+          return;
+        } catch {
+          // Fall through to the generic parser below.
+        }
+      }
       const parsed = parseResumeText(text);
       onPreviewImport(parsed, file.name);
     } catch (error) {
@@ -368,6 +380,8 @@ export function TopBar({
 
       <input
         ref={fileInputRef}
+        id="topbar-import-input"
+        name="resume-import"
         type="file"
         accept={IMPORT_ACCEPT}
         className="visually-hidden"

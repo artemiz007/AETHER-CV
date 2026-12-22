@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowUpRight, Code2, Compass, Github, Mail, RotateCcw, Sparkles } from "lucide-react";
-import { DonateBox } from "./DonateBox";
+import { SupportSection } from "./SupportSection";
 import { Modal } from "./Modal";
 
 export const DEVELOPER_PORTFOLIO_URL = "https://artemiz007.github.io/portfolio";
@@ -17,6 +17,7 @@ const FEATURES = [
   "Client-side ATS analyzer, Perfect CV checklist, keyword matching against a target job description, and bullet rewriter suggestions",
   "JSON backups plus PDF, Word (.docx), and text import — extracted in the browser",
   "Print / Save PDF output with an ATS-friendly Editorial layout",
+  "Optional AI bullet rewrites and cover letters with your own API key, plus a step-by-step setup guide in Tools",
 ];
 
 const STACK = [
@@ -175,7 +176,7 @@ export function AboutDialog({
           </div>
         </section>
 
-        <DonateBox />
+        <SupportSection />
 
         <p className="about-foot">
           Open source under the repository above. No account, no backend, no analytics — your resume is stored only in

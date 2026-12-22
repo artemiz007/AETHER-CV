@@ -15,6 +15,7 @@ import {
   dateRange,
   displayName,
   orderedVisibleSections,
+  visibleExperience,
 } from "@/lib/resumeDisplay";
 import { cn } from "@/lib/utils";
 import type {
@@ -230,20 +231,21 @@ export function MatrixView({
             <MetricsCell metrics={data.metrics} wide={wide} />
           </>
         );
-      case "experience":
+      case "experience": {
+        const roles = visibleExperience(data);
         return (
           <>
             {head}
-            <div className={cn("mx-roles", data.experience.length <= 1 && "is-single")}>
-              {data.experience.length === 0 ? (
+            <div className={cn("mx-roles", roles.length <= 1 && "is-single")}>
+              {roles.length === 0 ? (
                 <p className="rv-empty-inline">Add your first role to populate the experience matrix.</p>
               ) : (
                 <AnimatePresence initial={false}>
-                  {data.experience.map((exp) => (
+                  {roles.map((exp) => (
                     <RoleCell
                       key={exp.id}
                       exp={exp}
-                      single={data.experience.length <= 1}
+                      single={roles.length <= 1}
                     />
                   ))}
                 </AnimatePresence>
@@ -251,6 +253,7 @@ export function MatrixView({
             </div>
           </>
         );
+      }
       case "projects":
         return (
           <>

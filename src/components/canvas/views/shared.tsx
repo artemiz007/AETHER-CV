@@ -104,11 +104,25 @@ export function ContactInline({ profile }: { profile: Profile }) {
   if (items.length === 0) return null;
   return (
     <div className="rv-contact">
-      {items.map((item) => (
-        <span key={item.key} className="rv-contact-item">
-          {item.value}
-        </span>
-      ))}
+      {items.map((item) =>
+        item.href ? (
+          <a
+            key={item.key}
+            className="rv-contact-item rv-contact-link"
+            href={item.href}
+            title={item.label}
+            {...(item.href.startsWith("http")
+              ? { target: "_blank", rel: "noopener noreferrer" }
+              : {})}
+          >
+            {item.value}
+          </a>
+        ) : (
+          <span key={item.key} className="rv-contact-item">
+            {item.value}
+          </span>
+        ),
+      )}
     </div>
   );
 }

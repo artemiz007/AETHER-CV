@@ -17,6 +17,7 @@ import {
   displayName,
   formatMonth,
   orderedVisibleSections,
+  visibleExperience,
 } from "@/lib/resumeDisplay";
 import { cn } from "@/lib/utils";
 import type {
@@ -233,11 +234,12 @@ export function ChronicleView({
             />
           </>
         );
-      case "experience":
+      case "experience": {
+        const roles = visibleExperience(data);
         return (
           <>
-            {heading(CHRON_TITLES.experience, `${data.experience.length} ${data.experience.length === 1 ? "milestone" : "milestones"}`)}
-            {data.experience.length === 0 ? (
+            {heading(CHRON_TITLES.experience, `${roles.length} ${roles.length === 1 ? "milestone" : "milestones"}`)}
+            {roles.length === 0 ? (
               <p className="rv-empty-inline">
                 Your career trajectory will appear here. Add your first role in the editor.
               </p>
@@ -251,7 +253,7 @@ export function ChronicleView({
                   transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1], delay: 0.08 }}
                 />
                 <AnimatePresence initial={false}>
-                  {data.experience.map((exp, expIndex) => (
+                  {roles.map((exp, expIndex) => (
                     <ExperienceItem key={exp.id} exp={exp} index={expIndex} />
                   ))}
                 </AnimatePresence>
@@ -259,6 +261,7 @@ export function ChronicleView({
             )}
           </>
         );
+      }
       case "projects":
         return (
           <>

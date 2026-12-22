@@ -15,6 +15,7 @@ import {
   dateRange,
   displayName,
   orderedVisibleSections,
+  visibleExperience,
 } from "@/lib/resumeDisplay";
 import { cn } from "@/lib/utils";
 import type {
@@ -149,20 +150,21 @@ export function LedgerView({
             <MetricBand metrics={data.metrics} interactive layoutPrefix="ledger" variant="ledger" />
           </>
         );
-      case "experience":
+      case "experience": {
+        const roles = visibleExperience(data);
         return (
           <>
             {heading(
-              `${data.experience.length} ${data.experience.length === 1 ? "position" : "positions"}`,
+              `${roles.length} ${roles.length === 1 ? "position" : "positions"}`,
             )}
-            {data.experience.length === 0 ? (
+            {roles.length === 0 ? (
               <p className="rv-empty-inline">
                 Your experience will appear here. Add your first role in the editor.
               </p>
             ) : (
               <div className="lg-roles">
                 <AnimatePresence initial={false}>
-                  {data.experience.map((exp, expIndex) => (
+                  {roles.map((exp, expIndex) => (
                     <motion.div
                       key={exp.id}
                       layout="position"
@@ -180,6 +182,7 @@ export function LedgerView({
             )}
           </>
         );
+      }
       case "projects":
         return (
           <>

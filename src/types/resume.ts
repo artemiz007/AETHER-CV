@@ -34,6 +34,14 @@ export type SkillCategory =
   | "Design"
   | "Other";
 
+export interface ProfileLink {
+  id: string;
+  /** Shown name, e.g. "LinkedIn", "GitHub", "Portfolio". */
+  label: string;
+  /** Profile address, with or without https://. */
+  url: string;
+}
+
 export interface Profile {
   fullName: string;
   headline: string;
@@ -42,6 +50,8 @@ export interface Profile {
   location: string;
   website: string;
   linkedin: string;
+  /** Extra clickable profiles and links (GitHub, X, portfolios, more LinkedIn pages…). */
+  profiles: ProfileLink[];
   summary: string;
   /** Square portrait as a data URL (PNG/JPEG/WebP), or "" when no photo is set. */
   photo: string;
@@ -61,6 +71,8 @@ export interface ExperienceItem {
   endDate: string;
   current: boolean;
   bullets: Bullet[];
+  /** Hidden from the resume (e.g. a role that does not match the target job). Always editable in the editor. */
+  hidden?: boolean;
 }
 
 export interface EducationItem {
@@ -125,7 +137,35 @@ export interface DesignSettings {
   sectionScales: Partial<Record<SectionId, number>>;
   photoShape: PhotoShape;
   photoSize: PhotoSize;
+  /** Print layout: ATS-friendly Editorial on crisp paper, or the layout shown on screen. */
+  printLayout: PrintLayout;
+  /** Sections that start on a new printed page. */
+  breakBefore: SectionId[];
+  /** Sections that stay on one printed page (kept together). */
+  keepTogether: SectionId[];
 }
+
+/** Print output layout. */
+export type PrintLayout = "editorial" | "current";
+
+/** A named copy of the resume, usually tailored to one job. Stored in this browser only. */
+export interface ResumeVariant {
+  id: string;
+  name: string;
+  createdAt: string;
+  snapshot: ResumeSnapshot;
+}
+
+/** A saved draft snapshot for history and comparison. Stored in this browser only. */
+export interface SnapshotDraft {
+  id: string;
+  name: string;
+  createdAt: string;
+  snapshot: ResumeSnapshot;
+}
+
+/** Tone used by the cover letter generator. */
+export type CoverLetterTone = "professional" | "warm" | "direct";
 
 /** The complete, portable resume snapshot used by persistence and JSON import/export. */
 export interface ResumeSnapshot {
@@ -143,12 +183,28 @@ export interface CategoryScore {
   detail: string;
 }
 
+/**
+ * Deterministic live fix for an analyzer issue. `add-skill` appends a missing target keyword
+ * to Skills; `replace-opener` rewrites a weak bullet opener with a concrete action verb.
+ */
+export type AnalyzerFix =
+  | { kind: "add-skill"; skill: string }
+  | {
+      kind: "replace-opener";
+      experienceId: string;
+      bulletId: string;
+      opener: string;
+      replacement: string;
+    };
+
 export interface AnalyzerIssue {
   id: string;
   severity: "high" | "medium" | "low";
   category: string;
   message: string;
   target?: { section: SectionId; itemId?: string; bulletId?: string };
+  /** When present, the issue can be fixed live from the Priority fixes list. */
+  fix?: AnalyzerFix;
 }
 
 export interface KeywordMatch {
@@ -184,4 +240,18 @@ export interface EnhanceRequest {
   bulletText: string;
   role: string;
   company: string;
+  /** Other filled bullets for the same role. Used only when drafting a new (empty) bullet. */
+  roleBullets?: string[];
+}
+
+export interface BulletSuggestionOption {
+  id: string;
+  label: string;
+  text: string;
+  rationale: string;
+  wordCount: number;
+  /** When present, applying this option replaces the bullet with two bullets (split). */
+  parts?: string[];
+  /** Set when the option came from the user's own AI provider. */
+  ai?: boolean;
 }

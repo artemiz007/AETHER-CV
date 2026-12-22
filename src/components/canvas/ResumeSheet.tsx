@@ -6,7 +6,7 @@ import { useStudioMotion } from "@/components/motion/MotionProvider";
 import { PAPER_OPTIONS, VIEW_OPTIONS, accentCssVars, designCssVars } from "@/lib/design";
 import { DURATIONS, EASINGS, TILT } from "@/lib/motion/motion-tokens";
 import { cn } from "@/lib/utils";
-import type { DesignSettings, ResumeData, ViewMode } from "@/types/resume";
+import type { DesignSettings, ResumeData, SectionId, ViewMode } from "@/types/resume";
 import { ChronicleView } from "./views/ChronicleView";
 import { ExecutiveView } from "./views/ExecutiveView";
 import { LedgerView } from "./views/LedgerView";
@@ -75,6 +75,12 @@ export function ResumeSheet({
   const [contentHeight, setContentHeight] = useState(paper.height);
   const timerRef = useRef<number | null>(null);
   const { activeSection } = useStudioMotion();
+  // Page-flow read-out: which sections cross a page boundary on screen, and
+  // where the visitor asked for a forced page break or a keep-together.
+  const [flow, setFlow] = useState<{
+    splits: Array<{ id: SectionId; top: number; boundary: number }>;
+    forced: Array<{ id: SectionId; top: number }>;
+  }>({ splits: [], forced: [] });
 
   // Direction of the 3D flip when the layout changes (later layout → +1, earlier → -1).
   const [flipDirection, setFlipDirection] = useState(1);
@@ -122,7 +128,9 @@ export function ResumeSheet({
     const measure = () => {
       if (timerRef.current !== null) window.clearTimeout(timerRef.current);
       timerRef.current = window.setTimeout(() => {
-        const height = element.getBoundingClientRect().height;
+        // offsetHeight is the unscaled layout height, so the page count stays
+        // right when the canvas is zoomed out (mobile auto-fit, 40% zoom).
+        const height = element.offsetHeight || element.getBoundingClientRect().height;
         if (height > 0) setContentHeight(height);
       }, 70);
     };
@@ -141,6 +149,38 @@ export function ResumeSheet({
 
   const sheetHeight = Math.max(paper.height, contentHeight);
   const pageCount = Math.max(1, Math.ceil((sheetHeight - 2) / paper.height));
+
+  // Measure where each section sits (unscaled layout pixels) to place split
+  // warnings and forced page-break markers. Uses the ratio between rendered
+  // and layout height so a scaled canvas still maps to sheet coordinates.
+  useEffect(() => {
+    const root = contentRef.current;
+    if (!root) return;
+    const rootRect = root.getBoundingClientRect();
+    const scale = root.offsetHeight > 0 ? rootRect.height / root.offsetHeight : 1;
+    const map = new Map<SectionId, { top: number; bottom: number }>();
+    root.querySelectorAll<HTMLElement>("[data-section]").forEach((node) => {
+      const id = node.dataset.section as SectionId | undefined;
+      if (!id || map.has(id)) return;
+      const rect = node.getBoundingClientRect();
+      const top = (rect.top - rootRect.top) / scale;
+      const bottom = top + rect.height / scale;
+      map.set(id, { top, bottom });
+    });
+
+    const splits: Array<{ id: SectionId; top: number; boundary: number }> = [];
+    for (const [id, box] of map) {
+      for (let boundary = paper.height; boundary < sheetHeight - 4; boundary += paper.height) {
+        if (box.top < boundary - 2 && box.bottom > boundary + 2) {
+          splits.push({ id, top: box.top, boundary });
+        }
+      }
+    }
+    const forced = design.breakBefore
+      .map((id) => ({ id, top: map.get(id)?.top ?? -1 }))
+      .filter((item) => item.top > 4);
+    setFlow({ splits, forced });
+  }, [contentHeight, sheetHeight, paper.height, paper.width, design.template, design.breakBefore, design.keepTogether, design.showMetrics, design.sectionScales, design.textScale, design.lineSpacing, data]);
 
   useEffect(() => {
     onPageCountChange(pageCount);
@@ -248,19 +288,57 @@ export function ResumeSheet({
       </div>
 
       {design.showGuides
-        ? guideTops.map((top, index) => (
-            <div
-              key={top}
-              className="page-guide"
-              style={{ top }}
-              aria-hidden="true"
-            >
-              <span className="page-guide-chip">
-                Page {index + 2} · break at {Math.round(top)}px
-              </span>
-            </div>
-          ))
+        ? guideTops.map((top, index) => {
+            const splitsHere = flow.splits.filter((split) => Math.abs(split.boundary - top) < 1);
+            return (
+              <div
+                key={top}
+                className="page-guide"
+                style={{ top }}
+                aria-hidden="true"
+              >
+                <span className="page-guide-chip">
+                  Page {index + 2} · break at {Math.round(top)}px
+                </span>
+                {splitsHere.length > 0 ? (
+                  <span
+                    className={cn(
+                      "page-guide-chip",
+                      "page-guide-chip-split",
+                      splitsHere.some((split) => design.keepTogether.includes(split.id)) && "is-kept",
+                    )}
+                  >
+                    {splitsHere
+                      .map((split) => {
+                        const label = SECTION_LABELS[split.id] ?? split.id;
+                        return design.keepTogether.includes(split.id)
+                          ? `${label} kept together (moves whole to page ${index + 2} in print)`
+                          : `${label} splits here`;
+                      })
+                      .join(" · ")}
+                  </span>
+                ) : null}
+              </div>
+            );
+          })
         : null}
+
+      {flow.forced.map((item) => (
+        <div key={`forced-${item.id}`} className="page-guide page-guide-forced" style={{ top: item.top }} aria-hidden="true">
+          <span className="page-guide-chip page-guide-chip-forced">
+            New page before {SECTION_LABELS[item.id] ?? item.id}
+          </span>
+        </div>
+      ))}
     </div>
   );
 }
+
+const SECTION_LABELS: Record<SectionId, string> = {
+  summary: "Profile",
+  metrics: "Impact",
+  experience: "Experience",
+  projects: "Projects",
+  education: "Education",
+  skills: "Skills",
+};

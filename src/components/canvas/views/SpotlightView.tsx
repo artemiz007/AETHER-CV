@@ -16,6 +16,7 @@ import {
   dateRange,
   displayName,
   orderedVisibleSections,
+  visibleExperience,
 } from "@/lib/resumeDisplay";
 import { cn } from "@/lib/utils";
 import type {
@@ -42,16 +43,16 @@ const SP_TITLES: Record<SectionId, string> = {
   skills: "Expertise",
 };
 
-const CONTACT_LABELS: Record<string, string> = {
-  email: "Email",
-  phone: "Phone",
-  location: "Based in",
-  website: "Portfolio",
-  linkedin: "LinkedIn",
-};
-
-function SideHeading({ id }: { id: SectionId }) {
-  return <h2 className="sp-side-title">{SP_TITLES[id]}</h2>;
+function SideHeading({ id, index }: { id: SectionId; index: number }) {
+  return (
+    <div className="rv-section-head sp-side-head">
+      <span className="rv-sec-index" aria-hidden="true">
+        {String(index + 1).padStart(2, "0")}
+      </span>
+      <h2 className="rv-section-title sp-side-title">{SP_TITLES[id]}</h2>
+      <span className="rv-section-rule" aria-hidden="true" />
+    </div>
+  );
 }
 
 function SideEducation({ item }: { item: EducationItem }) {
@@ -108,19 +109,20 @@ function SideProject({ project }: { project: ProjectItem }) {
   );
 }
 
-function renderSide(id: SectionId, data: ResumeData): ReactNode {
+function renderSide(id: SectionId, index: number, data: ResumeData): ReactNode {
+  const heading = <SideHeading id={id} index={index} />;
   switch (id) {
     case "skills":
       return (
         <>
-          <SideHeading id={id} />
+          {heading}
           <SkillPills skills={data.skills} interactive layoutPrefix="spot" />
         </>
       );
     case "education":
       return (
         <>
-          <SideHeading id={id} />
+          {heading}
           {data.education.length === 0 ? (
             <p className="rv-empty-inline">Add a degree in the editor to fill this block.</p>
           ) : (
@@ -145,21 +147,21 @@ function renderSide(id: SectionId, data: ResumeData): ReactNode {
     case "metrics":
       return (
         <>
-          <SideHeading id={id} />
+          {heading}
           <MetricBand metrics={data.metrics} interactive layoutPrefix="spot" variant="ledger" />
         </>
       );
     case "summary":
       return (
         <>
-          <SideHeading id={id} />
+          {heading}
           <p className="sp-summary">{data.profile.summary.trim()}</p>
         </>
       );
     case "projects":
       return (
         <>
-          <SideHeading id={id} />
+          {heading}
           <div className="sp-projects">
             <AnimatePresence initial={false}>
               {data.projects.map((project, index) => (
@@ -182,7 +184,7 @@ function renderSide(id: SectionId, data: ResumeData): ReactNode {
     case "experience":
       return (
         <>
-          <SideHeading id={id} />
+          {heading}
           <p className="rv-empty-inline">Add roles in the editor to fill this block.</p>
         </>
       );
@@ -207,20 +209,21 @@ function renderMain(id: SectionId, index: number, data: ResumeData): ReactNode {
           <MetricBand metrics={data.metrics} interactive layoutPrefix="spot-main" variant="executive" />
         </>
       );
-    case "experience":
+    case "experience": {
+      const roles = visibleExperience(data);
       return (
         <>
           {heading(
-            `${data.experience.length} ${data.experience.length === 1 ? "role" : "roles"}`,
+            `${roles.length} ${roles.length === 1 ? "role" : "roles"}`,
           )}
-          {data.experience.length === 0 ? (
+          {roles.length === 0 ? (
             <p className="rv-empty-inline">
               Your experience will appear here. Add your first role in the editor.
             </p>
           ) : (
             <div className="sp-roles">
               <AnimatePresence initial={false}>
-                {data.experience.map((exp, expIndex) => (
+                {roles.map((exp, expIndex) => (
                   <motion.div
                     key={exp.id}
                     layout="position"
@@ -238,6 +241,7 @@ function renderMain(id: SectionId, index: number, data: ResumeData): ReactNode {
           )}
         </>
       );
+    }
     case "projects":
       return (
         <>
@@ -326,8 +330,21 @@ export function SpotlightView({
           <ul className="sp-contact" aria-label="Contact details">
             {contacts.map((item) => (
               <li key={item.key} className="sp-contact-item">
-                <span className="sp-contact-label">{CONTACT_LABELS[item.key] ?? item.key}</span>
-                <span className="sp-contact-value">{item.value}</span>
+                <span className="sp-contact-label">{item.label}</span>
+                {item.href ? (
+                  <a
+                    className="sp-contact-value sp-contact-link"
+                    href={item.href}
+                    title={item.label}
+                    {...(item.href.startsWith("http")
+                      ? { target: "_blank", rel: "noopener noreferrer" }
+                      : {})}
+                  >
+                    {item.value}
+                  </a>
+                ) : (
+                  <span className="sp-contact-value">{item.value}</span>
+                )}
               </li>
             ))}
           </ul>
@@ -347,7 +364,7 @@ export function SpotlightView({
               exit={{ opacity: 0, y: -8, transition: { duration: 0.14 } }}
               transition={SPRING}
             >
-              <div className={cn("rv-sec-body", `rv-sec-${id}`)}>{renderSide(id, data)}</div>
+              <div className={cn("rv-sec-body", `rv-sec-${id}`)}>{renderSide(id, visible.indexOf(id), data)}</div>
             </motion.section>
           ))}
         </AnimatePresence>

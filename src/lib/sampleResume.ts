@@ -16,6 +16,10 @@ export const SAMPLE_RESUME: ResumeData = {
     location: "San Francisco, CA",
     website: "mayachen.dev",
     linkedin: "linkedin.com/in/mayachen",
+    profiles: [
+      { id: "link-github", label: "GitHub", url: "github.com/mayachen" },
+      { id: "link-x", label: "X", url: "x.com/mayachen" },
+    ],
     summary:
       "Senior product engineer with 8+ years building payment and platform products used by millions. I turn ambiguous problems into reliable systems and clear interfaces, pairing deep TypeScript and Go expertise with a designer's eye for detail. Known for raising the bar on performance, observability, and developer experience while mentoring teams through change.",
     photo: "",
@@ -178,6 +182,7 @@ export function createEmptyData(): ResumeData {
       location: "",
       website: "",
       linkedin: "",
+      profiles: [],
       summary: "",
       photo: "",
     },

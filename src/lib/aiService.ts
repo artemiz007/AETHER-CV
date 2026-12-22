@@ -1,12 +1,6 @@
-import type { EnhanceRequest } from "@/types/resume";
+import type { BulletSuggestionOption, EnhanceRequest } from "@/types/resume";
 
-export interface BulletSuggestion {
-  id: string;
-  label: string;
-  text: string;
-  rationale: string;
-  wordCount: number;
-}
+export type BulletSuggestion = BulletSuggestionOption;
 
 export type BulletEnhancer = (request: EnhanceRequest) => Promise<BulletSuggestion[]>;
 
@@ -16,7 +10,7 @@ export type BulletEnhancer = (request: EnhanceRequest) => Promise<BulletSuggesti
  * one that returns the same BulletSuggestion[] shape; the editor modal does not
  * need to change.
  */
-export const ENHANCER_ENGINE = "Aether Local Presets · v1";
+export const ENHANCER_ENGINE = "Aether Local Presets · v2";
 
 const FILLER_RULES: Array<[RegExp, string]> = [
   [/\bin order to\b/gi, "to"],
@@ -35,6 +29,25 @@ const FILLER_RULES: Array<[RegExp, string]> = [
   [/\bon a daily basis\b/gi, "daily"],
   [/\bwas able to\b/gi, ""],
   [/\bwere able to\b/gi, ""],
+  [/\bit is important to note that\b/gi, ""],
+  [/\bplease note that\b/gi, ""],
+  [/\bin today's fast-paced (?:world|environment|market|landscape)\b[,\s]*/gi, ""],
+  [/\bin the ever-evolving (?:landscape|world|field)(?: of [^,]+)?\b[,\s]*/gi, ""],
+  [/\bin the modern workplace\b[,\s]*/gi, ""],
+  [/\ba wide range of\b/gi, "many"],
+  [/\ba wide variety of\b/gi, "many"],
+  [/\ba number of\b/gi, "several"],
+  [/\bin terms of\b/gi, "for"],
+  [/\bwith respect to\b/gi, "on"],
+  [/\bhas a proven track record of\b/gi, "has"],
+  [/\bthink outside the box\b/gi, "solve problems creatively"],
+  [/\bgo above and beyond\b/gi, "exceed expectations"],
+  [/\bwear many hats\b/gi, "take on varied responsibilities"],
+  [/\bresults-driven\b/gi, ""],
+  [/\bdetail-oriented\b/gi, ""],
+  [/\bteam player\b/gi, ""],
+  [/\bself-starter\b/gi, ""],
+  [/\bhard-working\b/gi, ""],
 ];
 
 const OPENER_RULES: Array<[RegExp, string]> = [
@@ -68,7 +81,69 @@ const OWNERSHIP_SWAPS: Array<[RegExp, string]> = [
   [/^got\b/i, "Secured"],
   [/^gave\b/i, "Delivered"],
   [/^went through\b/i, "Audited"],
+  [/^utilized\b/i, "Used"],
+  [/^utilised\b/i, "Used"],
+  [/^spearheaded\b/i, "Led"],
+  [/^facilitated\b/i, "Led"],
+  [/^oversaw\b/i, "Directed"],
+  [/^coordinated\b/i, "Led"],
+  [/^collaborated on\b/i, "Partnered on"],
+  [/^collaborated with\b/i, "Partnered with"],
+  [/^conducted\b/i, "Ran"],
+  [/^performed\b/i, "Completed"],
+  [/^handled\b/i, "Managed"],
+  [/^provided\b/i, "Delivered"],
+  [/^got\b/i, "Secured"],
+  [/^did\b/i, "Executed"],
+  [/^made\b/i, "Created"],
+  [/^helped out\b/i, "Supported"],
+  [/^pitched in\b/i, "Supported"],
+  [/^took care of\b/i, "Managed"],
+  [/^took ownership of\b/i, "Owned"],
+  [/^was tasked with\b/i, "Owned"],
+  [/^were tasked with\b/i, "Owned"],
 ];
+
+/** "The checkout was rebuilt by the team" → "The team rebuilt the checkout". */
+function activeVoice(text: string): string {
+  const clean = stripPeriod(polish(text));
+  const match = /^(.+?)\s+(?:was|were|is|are|has been|have been)\s+([a-z]+(?:ed|built|made|led|run|written|driven|done|won|sent|held|kept|found|cut|set|brought|sold|taught))\s+by\s+(.+)$/i.exec(
+    clean,
+  );
+  if (!match) return "";
+  const subject = match[1].trim();
+  const verb = match[2].trim();
+  const actor = match[3].trim();
+  if (!subject || !actor || subject.length > 90 || actor.length > 60) return "";
+  if (/^(?:it|this|that|there|which|who)$/i.test(actor)) return "";
+  const objectText = /^[A-Z]{2,}/.test(subject) ? subject : subject.charAt(0).toLowerCase() + subject.slice(1);
+  return cleanup(`${actor} ${verb} ${objectText}`, true);
+}
+
+/** Splits a long bullet into two focused bullets at a natural break. */
+function splitLongBullet(original: string): string[] | null {
+  const clean = stripPeriod(polish(original));
+  if (wordCount(clean) < 24) return null;
+  const breakers: Array<[RegExp, string]> = [
+    [/;\s+/, "; "],
+    [/,\s+and\s+/i, " and "],
+    [/\s+and\s+/i, " and "],
+    [/,\s+which\s+/i, ", which "],
+    [/,\s+/, ", "],
+  ];
+  for (const [breaker, joiner] of breakers) {
+    const parts = clean.split(breaker);
+    if (parts.length < 2) continue;
+    for (let cut = 1; cut < parts.length; cut += 1) {
+      const firstRaw = parts.slice(0, cut).join(joiner);
+      const restRaw = parts.slice(cut).join(joiner).replace(/^(?:and|which)\s+/i, "");
+      if (wordCount(firstRaw) < 6 || wordCount(restRaw) < 6) continue;
+      if (wordCount(firstRaw) > 26 || wordCount(restRaw) > 26) continue;
+      return [cleanup(firstRaw, true), cleanup(restRaw, true)];
+    }
+  }
+  return null;
+}
 
 const GERUND_TO_PAST: Array<[RegExp, string]> = [
   [/^lifting\b/i, "Lifted"],
@@ -302,8 +377,35 @@ function buildSuggestions(request: EnhanceRequest): BulletSuggestion[] {
       "ownership",
       "Ownership",
       owned,
-      "Swapped a softer opener for a stronger ownership verb. No new claims added.",
+      "Swapped a softer opener or weak verb for a stronger one. No new claims added.",
     );
+  }
+
+  const active = activeVoice(original);
+  if (active) {
+    push(
+      "active-voice",
+      "Active voice",
+      active,
+      "Moved the person or team doing the work to the front. Check that the meaning still matches.",
+    );
+  }
+
+  const split = splitLongBullet(original);
+  if (split) {
+    const [one, two] = split;
+    const normalized = `${one} ${two}`;
+    if (!seen.has(normalized.toLowerCase())) {
+      seen.add(normalized.toLowerCase());
+      suggestions.push({
+        id: "split",
+        label: "Split in two",
+        text: normalized,
+        rationale: `Splits this ${wordCount(original)}-word bullet into two focused bullets of ${wordCount(one)} and ${wordCount(two)} words. Applying adds a second bullet.`,
+        wordCount: wordCount(normalized),
+        parts: [one, two],
+      });
+    }
   }
 
   // Guarantee at least two options when the source is already very tight.

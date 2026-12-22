@@ -2,10 +2,11 @@
 
 import { useRef, useState } from "react";
 import { motion } from "framer-motion";
-import { ImagePlus, Pencil, Trash2, UserRound } from "lucide-react";
+import { ImagePlus, Pencil, Plus, Trash2, UserRound } from "lucide-react";
 import { PhotoEditorModal } from "@/components/editor/PhotoEditorModal";
 import { TextField } from "@/components/ui/FormControls";
 import { TEXT_LIMITS } from "@/lib/design";
+import { MAX_PROFILE_LINKS } from "@/lib/resumeDisplay";
 import { DETENTS } from "@/lib/motion/motion-tokens";
 import {
   PHOTO_ACCEPT,
@@ -19,10 +20,16 @@ import { useResumeStore } from "@/store/useResumeStore";
 
 const TAP = DETENTS.press;
 
+/** Quick-add labels for the profile link list. Every link can still be renamed by hand. */
+const PROFILE_PRESETS = ["LinkedIn", "GitHub", "X", "Dribbble", "Behance", "Portfolio"] as const;
+
 export function IdentityForm() {
   const profile = useResumeStore((state) => state.data.profile);
   const design = useResumeStore((state) => state.design);
   const setProfileField = useResumeStore((state) => state.setProfileField);
+  const addProfileLink = useResumeStore((state) => state.addProfileLink);
+  const updateProfileLink = useResumeStore((state) => state.updateProfileLink);
+  const removeProfileLink = useResumeStore((state) => state.removeProfileLink);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [source, setSource] = useState<PhotoSource | null>(null);
   const [editorOpen, setEditorOpen] = useState(false);
@@ -207,9 +214,87 @@ export function IdentityForm() {
         value={profile.linkedin}
         onValueChange={(value) => setProfileField("linkedin", value)}
         placeholder="linkedin.com/in/yourname"
+        hint="Shown as a clickable link. Add more LinkedIn or other platform profiles below."
         optional
         maxLength={TEXT_LIMITS.medium}
       />
+
+      <div className="profile-links">
+        <div className="profile-links-head">
+          <span className="profile-links-title">Profiles &amp; links</span>
+          <span className="profile-links-count">
+            {profile.profiles.length}/{MAX_PROFILE_LINKS}
+          </span>
+        </div>
+        <p className="profile-links-hint">
+          Add GitHub, X, Dribbble, a portfolio, or another LinkedIn page. Each filled link is clickable in the
+          preview, Print / Save PDF, and exports.
+        </p>
+
+        {profile.profiles.length > 0 ? (
+          <div className="profile-link-list">
+            {profile.profiles.map((link, index) => (
+              <div className="profile-link-row" key={link.id}>
+                <input
+                  className="input"
+                  value={link.label}
+                  placeholder="Label"
+                  aria-label={`Profile ${index + 1} label`}
+                  maxLength={TEXT_LIMITS.short}
+                  autoComplete="off"
+                  onChange={(event) => updateProfileLink(link.id, { label: event.target.value })}
+                />
+                <input
+                  className="input"
+                  value={link.url}
+                  placeholder="github.com/yourname"
+                  aria-label={`Profile ${index + 1} link`}
+                  inputMode="url"
+                  autoComplete="off"
+                  spellCheck={false}
+                  maxLength={TEXT_LIMITS.medium}
+                  onChange={(event) => updateProfileLink(link.id, { url: event.target.value })}
+                />
+                <button
+                  type="button"
+                  className="icon-btn icon-btn-danger"
+                  aria-label={`Remove ${link.label.trim() || "profile"} link`}
+                  title="Remove link"
+                  onClick={() => removeProfileLink(link.id)}
+                >
+                  <Trash2 size={14} aria-hidden="true" />
+                </button>
+              </div>
+            ))}
+          </div>
+        ) : null}
+
+        <div className="profile-link-add" role="group" aria-label="Add a profile link">
+          {PROFILE_PRESETS.map((preset) => (
+            <button
+              key={preset}
+              type="button"
+              className="profile-add-chip"
+              disabled={profile.profiles.length >= MAX_PROFILE_LINKS}
+              aria-label={preset === "X" ? "Add an X profile" : `Add a ${preset} profile`}
+              onClick={() => addProfileLink(preset)}
+            >
+              <Plus size={12} aria-hidden="true" />
+              {preset}
+            </button>
+          ))}
+          <button
+            type="button"
+            className="profile-add-chip"
+            disabled={profile.profiles.length >= MAX_PROFILE_LINKS}
+            aria-label="Add a custom profile link"
+            onClick={() => addProfileLink("")}
+          >
+            <Plus size={12} aria-hidden="true" />
+            Custom link
+          </button>
+        </div>
+      </div>
 
       <PhotoEditorModal
         open={editorOpen && source !== null}

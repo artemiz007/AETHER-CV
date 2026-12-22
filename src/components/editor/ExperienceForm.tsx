@@ -1,8 +1,15 @@
 "use client";
 
+import { useSyncExternalStore } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowDown, ArrowUp, Plus, Sparkles, Trash2 } from "lucide-react";
 import { TextField } from "@/components/ui/FormControls";
+import {
+  getAiSettingsSnapshot,
+  getServerAiSettingsSnapshot,
+  isAiConfigured,
+  subscribeAiSettings,
+} from "@/lib/aiSettings";
 import { getBulletSignals } from "@/lib/atsAnalyzer";
 import { TEXT_LIMITS } from "@/lib/design";
 import { cn, truncate } from "@/lib/utils";
@@ -18,6 +25,7 @@ function BulletRow({
   bullet,
   index,
   exp,
+  aiReady,
   onChange,
   onRemove,
   onEnhance,
@@ -25,6 +33,7 @@ function BulletRow({
   bullet: Bullet;
   index: number;
   exp: ExperienceItem;
+  aiReady: boolean;
   onChange: (text: string) => void;
   onRemove: () => void;
   onEnhance: (request: EnhanceRequest) => void;
@@ -89,8 +98,14 @@ function BulletRow({
         <button
           type="button"
           className="btn btn-subtle btn-sm enhance-btn"
-          disabled={isEmpty}
-          title={isEmpty ? "Write a bullet first, then enhance it" : "Open the AI bullet enhancer"}
+          disabled={isEmpty && !aiReady}
+          title={
+            isEmpty
+              ? aiReady
+                ? "Draft three options with your AI provider"
+                : "Write a bullet first, then enhance it"
+              : "Open the AI bullet enhancer"
+          }
           onClick={() =>
             onEnhance({
               experienceId: exp.id,
@@ -98,11 +113,14 @@ function BulletRow({
               bulletText: bullet.text,
               role: exp.role,
               company: exp.company,
+              roleBullets: exp.bullets
+                .filter((item) => item.id !== bullet.id && item.text.trim())
+                .map((item) => item.text.trim()),
             })
           }
         >
           <Sparkles size={13} aria-hidden="true" />
-          Enhance
+          {isEmpty && aiReady ? "Draft with AI" : "Enhance"}
         </button>
         <button
           type="button"
@@ -133,6 +151,12 @@ export function ExperienceForm({
   const addBullet = useResumeStore((state) => state.addBullet);
   const updateBullet = useResumeStore((state) => state.updateBullet);
   const removeBullet = useResumeStore((state) => state.removeBullet);
+  const aiSettings = useSyncExternalStore(
+    subscribeAiSettings,
+    getAiSettingsSnapshot,
+    getServerAiSettingsSnapshot,
+  );
+  const aiReady = isAiConfigured(aiSettings);
 
   const requestRemoveBullet = (exp: ExperienceItem, bullet: Bullet) => {
     const roleLabel = exp.role.trim() || "Untitled role";
@@ -300,6 +324,7 @@ export function ExperienceForm({
                         bullet={bullet}
                         index={bulletIndex}
                         exp={exp}
+                        aiReady={aiReady}
                         onChange={(text) => updateBullet(exp.id, bullet.id, text)}
                         onRemove={() => requestRemoveBullet(exp, bullet)}
                         onEnhance={onEnhance}

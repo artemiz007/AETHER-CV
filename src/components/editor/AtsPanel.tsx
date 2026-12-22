@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { motion } from "framer-motion";
-import { Check, Minus, ShieldCheck, Sparkles } from "lucide-react";
+import { ArrowUpDown, Check, Eye, EyeOff, Minus, ShieldCheck, Sparkles } from "lucide-react";
 import { JobLinkImport } from "@/components/editor/JobLinkImport";
 import { TiltCard3D } from "@/components/motion/TiltCard3D";
 import { SAMPLE_JOB_DESCRIPTION } from "@/lib/sampleResume";
@@ -10,6 +10,8 @@ import { buildPerfectChecks, perfectProgress } from "@/lib/cvChecklist";
 import { TEXT_LIMITS } from "@/lib/design";
 import { DURATIONS, EASINGS, TILT } from "@/lib/motion/motion-tokens";
 import { countWords } from "@/lib/resumeDisplay";
+import { classifySkill } from "@/lib/resumeTextParser";
+import { buildTailorPlan, sortBulletsByMatch, sortExperienceByMatch } from "@/lib/tailor";
 import { cn } from "@/lib/utils";
 import { useResumeStore } from "@/store/useResumeStore";
 import type { AnalyzerIssue, AtsReport, LevelBand, ToastTone } from "@/types/resume";
@@ -44,7 +46,77 @@ export function AtsPanel({
   const setTargetJD = useResumeStore((state) => state.setTargetJD);
   const data = useResumeStore((state) => state.data);
   const design = useResumeStore((state) => state.design);
+  const addSkill = useResumeStore((state) => state.addSkill);
+  const updateBullet = useResumeStore((state) => state.updateBullet);
+  const setExperienceList = useResumeStore((state) => state.setExperienceList);
+  const setExperienceHidden = useResumeStore((state) => state.setExperienceHidden);
   const [showAllIssues, setShowAllIssues] = useState(false);
+  const tailor = useMemo(() => buildTailorPlan(data, targetJD), [data, targetJD]);
+
+  const handleSortRoles = () => {
+    setExperienceList(sortExperienceByMatch(data.experience, tailor));
+    onNotify("Roles reordered by target-job match, strongest first.", "success");
+  };
+  const handleSortAllBullets = () => {
+    const next = data.experience.map((exp) => sortBulletsByMatch([exp], exp.id, tailor)[0]);
+    setExperienceList(next);
+    onNotify("Bullets in every role reordered by target-job match.", "success");
+  };
+  const handleSortRoleBullets = (experienceId: string) => {
+    setExperienceList(sortBulletsByMatch(data.experience, experienceId, tailor));
+    onNotify("Bullets reordered by target-job match, strongest first.", "success");
+  };
+
+  /** Applies a deterministic fix straight to the live resume; the analyzer re-runs on its own. */
+  const applyFix = (issue: AnalyzerIssue): boolean => {
+    const fix = issue.fix;
+    if (!fix) return false;
+    if (fix.kind === "add-skill") {
+      const exists = data.skills.some(
+        (skill) => skill.name.toLowerCase() === fix.skill.toLowerCase(),
+      );
+      addSkill(fix.skill, classifySkill(fix.skill));
+      onNotify(
+        exists
+          ? `“${fix.skill}” is already in your skills list.`
+          : `Added “${fix.skill}” to Skills. Keep it only if it is genuinely true.`,
+        exists ? "info" : "success",
+      );
+      return true;
+    }
+    if (fix.kind === "replace-opener") {
+      const experience = useResumeStore
+        .getState()
+        .data.experience.find((item) => item.id === fix.experienceId);
+      const bullet = experience?.bullets.find((item) => item.id === fix.bulletId);
+      if (!bullet) return false;
+      const trimmed = bullet.text.trim();
+      if (!trimmed.toLowerCase().startsWith(fix.opener)) return false;
+      const rest = trimmed.slice(fix.opener.length).trimStart();
+      updateBullet(
+        fix.experienceId,
+        fix.bulletId,
+        rest ? `${fix.replacement} ${rest}` : fix.replacement,
+      );
+      onNotify(
+        `Replaced “${issue.message.match(/“([^”]+)”/)?.[1] ?? fix.opener.trim()}” with “${fix.replacement}”. Adjust it if another verb fits better.`,
+        "success",
+      );
+      return true;
+    }
+    return false;
+  };
+
+  const handleIssueClick = (issue: AnalyzerIssue) => {
+    if (issue.fix && applyFix(issue)) return;
+    if (issue.target) onNavigate(issue.target);
+  };
+
+  const issueActionLabel = (issue: AnalyzerIssue): string | null => {
+    if (issue.fix) return issue.fix.kind === "add-skill" ? "Add skill" : "Fix verb";
+    if (issue.target) return "Fix";
+    return null;
+  };
 
   const perfectChecks = buildPerfectChecks(data, report, design);
   const perfect = perfectProgress(perfectChecks);
@@ -335,6 +407,107 @@ export function AtsPanel({
         )}
       </section>
 
+      <section className="ats-card tailor-card" aria-labelledby="tailor-title">
+        <div className="ats-card-head">
+          <h3 className="ats-card-title" id="tailor-title">
+            Tailor to this job
+          </h3>
+          <span className="ats-card-meta">
+            {tailor.hasJobDescription
+              ? `${tailor.roles.length} ${tailor.roles.length === 1 ? "role" : "roles"} ranked`
+              : "Needs a target job"}
+          </span>
+        </div>
+        {!tailor.hasJobDescription ? (
+          <p className="empty-note">
+            Import a job link or paste the target description above (or use the sample target role). Tailoring ranks
+            your existing bullets by target keywords without rewriting anything.
+          </p>
+        ) : tailor.roles.length === 0 ? (
+          <p className="empty-note">Add a role in the editor to see how each bullet matches this job.</p>
+        ) : (
+          <>
+            <p className="ats-card-copy">
+              Each bullet is scored by how many target keywords it already contains. Nothing is rewritten: put your
+              strongest evidence first, or hide a role that does not fit this application. Hidden roles stay in the
+              editor and come back with one click.
+            </p>
+            <div className="tool-actions">
+              <button type="button" className="btn btn-outline btn-sm" onClick={handleSortRoles}>
+                <ArrowUpDown size={13} aria-hidden="true" />
+                Sort roles by match
+              </button>
+              <button type="button" className="btn btn-outline btn-sm" onClick={handleSortAllBullets}>
+                <ArrowUpDown size={13} aria-hidden="true" />
+                Sort all bullets
+              </button>
+            </div>
+            <ul className="tool-list">
+              {tailor.roles.map((role) => {
+                const label = role.role.trim() || "Untitled role";
+                const ranked = [...role.bullets].sort((a, b) => b.score - a.score);
+                return (
+                  <li key={role.experienceId} className={cn("tool-item tailor-role", role.hidden && "is-hidden-role")}>
+                    <div className="tool-item-main">
+                      <span className="tool-item-name">
+                        {label}
+                        {role.company.trim() ? ` · ${role.company.trim()}` : ""}
+                        <span className={cn("tool-badge", role.hidden && "is-muted")}>
+                          {role.hidden ? "Hidden" : `${role.score}% match`}
+                        </span>
+                      </span>
+                      <span className="tool-item-meta">
+                        {role.matched.length > 0
+                          ? `Found: ${role.matched.slice(0, 5).join(", ")}${role.matched.length > 5 ? ` +${role.matched.length - 5} more` : ""}`
+                          : "No target keywords found in this role yet."}
+                      </span>
+                      {!role.hidden && ranked.length > 0 ? (
+                        <ul className="tailor-bullets">
+                          {ranked.slice(0, 3).map((bullet) => (
+                            <li key={bullet.id}>
+                              <span className="tailor-score">{bullet.score}%</span>
+                              <span className="tailor-text">{bullet.text.trim() || "(empty bullet)"}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : null}
+                    </div>
+                    <div className="tool-item-actions">
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={() => handleSortRoleBullets(role.experienceId)}
+                        disabled={role.hidden || role.bullets.length < 2}
+                        title="Move the best-matching bullets to the top of this role"
+                      >
+                        <ArrowUpDown size={12} aria-hidden="true" />
+                        Sort bullets
+                      </button>
+                      <button
+                        type="button"
+                        className={cn("btn btn-sm", role.hidden ? "btn-outline" : "btn-ghost")}
+                        onClick={() => {
+                          setExperienceHidden(role.experienceId, !role.hidden);
+                          onNotify(
+                            role.hidden
+                              ? `“${label}” is shown on the resume again.`
+                              : `“${label}” is hidden from the resume. It stays in the editor; press Show role to bring it back.`,
+                            "info",
+                          );
+                        }}
+                      >
+                        {role.hidden ? <Eye size={12} aria-hidden="true" /> : <EyeOff size={12} aria-hidden="true" />}
+                        {role.hidden ? "Show role" : "Hide role"}
+                      </button>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </>
+        )}
+      </section>
+
       <section className="ats-card" aria-labelledby="issues-title">
         <div className="ats-card-head">
           <h3 className="ats-card-title" id="issues-title">
@@ -355,28 +528,42 @@ export function AtsPanel({
         ) : (
           <>
             <ul className="issue-list">
-              {visibleIssues.map((issue) => (
-                <li key={issue.id} className={`issue-row issue-${issue.severity}`}>
-                  <span className="issue-severity" aria-hidden="true" />
-                  <div className="issue-content">
-                    <span className="issue-category">
-                      <span className="visually-hidden">{SEVERITY_LABEL[issue.severity]}: </span>
-                      {issue.category}
-                    </span>
-                    <p className="issue-message">{issue.message}</p>
-                  </div>
-                  {issue.target ? (
-                    <button
-                      type="button"
-                      className="issue-fix"
-                      onClick={() => onNavigate(issue.target!)}
-                      aria-label={`Fix ${issue.category} issue: ${issue.message}`}
-                    >
-                      Fix
-                    </button>
-                  ) : null}
-                </li>
-              ))}
+              {visibleIssues.map((issue) => {
+                const actionLabel = issueActionLabel(issue);
+                const content = (
+                  <>
+                    <span className="issue-severity" aria-hidden="true" />
+                    <div className="issue-content">
+                      <span className="issue-category">
+                        <span className="visually-hidden">{SEVERITY_LABEL[issue.severity]}: </span>
+                        {issue.category}
+                      </span>
+                      <p className="issue-message">{issue.message}</p>
+                    </div>
+                    {actionLabel ? (
+                      <span className="issue-fix" aria-hidden="true">
+                        {actionLabel}
+                      </span>
+                    ) : null}
+                  </>
+                );
+                return (
+                  <li key={issue.id}>
+                    {actionLabel ? (
+                      <button
+                        type="button"
+                        className={`issue-row is-actionable issue-${issue.severity}`}
+                        onClick={() => handleIssueClick(issue)}
+                        aria-label={`${actionLabel} ${issue.category} issue: ${issue.message}`}
+                      >
+                        {content}
+                      </button>
+                    ) : (
+                      <div className={`issue-row issue-${issue.severity}`}>{content}</div>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
             {report.issues.length > VISIBLE_ISSUES ? (
               <button

@@ -16,6 +16,7 @@ import {
   dateRange,
   displayName,
   orderedVisibleSections,
+  visibleExperience,
 } from "@/lib/resumeDisplay";
 import { cn } from "@/lib/utils";
 import type {
@@ -40,8 +41,10 @@ const SECTION_TITLES: Record<SectionId, string> = {
 };
 
 const SECTION_META: Partial<Record<SectionId, (data: ResumeData) => string>> = {
-  experience: (data) =>
-    `${data.experience.length} ${data.experience.length === 1 ? "role" : "roles"}`,
+  experience: (data) => {
+    const count = visibleExperience(data).length;
+    return `${count} ${count === 1 ? "role" : "roles"}`;
+  },
   projects: (data) =>
     `${data.projects.length} ${data.projects.length === 1 ? "project" : "projects"}`,
   skills: (data) =>
@@ -269,7 +272,7 @@ function renderSectionBody(
       return (
         <>
           {heading()}
-          <ExperienceList experience={data.experience} interactive={interactive} />
+          <ExperienceList experience={visibleExperience(data)} interactive={interactive} />
         </>
       );
     case "projects":
@@ -318,7 +321,7 @@ export function ExecutiveView({
 
   const sectionNodes = sections
     .map((id, index) => {
-      if (mode === "print" && id === "experience" && data.experience.length === 0) {
+      if (mode === "print" && id === "experience" && visibleExperience(data).length === 0) {
         return null;
       }
       const content = renderSectionBody(id, index, data, interactive, mode);

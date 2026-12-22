@@ -26,8 +26,8 @@ export class ResumeTextError extends Error {
   }
 }
 
-/** Where an import came from: extracted document text, or a converted JSON Resume file. */
-export type ImportSource = "text" | "jsonresume";
+/** Where an import came from: extracted document text, a converted JSON Resume file, or a LinkedIn PDF. */
+export type ImportSource = "text" | "jsonresume" | "linkedin";
 
 export interface ParsedResume {
   data: ResumeData;
@@ -1019,6 +1019,7 @@ export function parseResumeText(input: string): ParsedResume {
     location: contact.location,
     website: contact.website,
     linkedin: contact.linkedin,
+    profiles: [],
     summary,
   };
 
@@ -1074,7 +1075,8 @@ export function parsedResumeSummary(parsed: ParsedResume) {
   return {
     fullName: data.profile.fullName,
     headline: data.profile.headline,
-    contacts: [data.profile.email, data.profile.phone, data.profile.location, data.profile.linkedin, data.profile.website].filter(Boolean).length,
+    contacts: [data.profile.email, data.profile.phone, data.profile.location, data.profile.linkedin, data.profile.website].filter(Boolean).length +
+      data.profile.profiles.filter((link) => link.url.trim().length > 0).length,
     hasSummary: data.profile.summary.length > 0,
     roles: data.experience.length,
     bullets,

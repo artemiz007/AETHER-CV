@@ -16,6 +16,7 @@ import type {
   ExperienceItem,
   MetricItem,
   Profile,
+  ProfileLink,
   ProjectItem,
   ResumeData,
   SkillCategory,
@@ -181,6 +182,25 @@ function convert(raw: Dict): ParsedResume {
     if (otherProfile) website = cleanUrl(otherProfile.url);
   }
 
+  // Extra basics.profiles entries become clickable profile links. LinkedIn stays in
+  // profile.linkedin and the first other profile stays in profile.website, so skip those here.
+  const extraProfiles: ProfileLink[] = [];
+  const seenProfileUrls = new Set<string>();
+  for (const entry of profiles) {
+    const rawUrl = cleanUrl(text(entry.url));
+    if (!rawUrl || /linkedin\.com/i.test(rawUrl)) continue;
+    if (website && rawUrl.toLowerCase() === website.toLowerCase()) continue;
+    const key = rawUrl.toLowerCase();
+    if (seenProfileUrls.has(key)) continue;
+    seenProfileUrls.add(key);
+    extraProfiles.push({
+      id: uniqueId("link", ids),
+      label: clip(text(entry.network), TEXT_LIMITS.short),
+      url: clip(rawUrl, TEXT_LIMITS.medium),
+    });
+    if (extraProfiles.length >= 12) break;
+  }
+
   const profile: Profile = {
     fullName: clip(text(basics.name), TEXT_LIMITS.short),
     headline: clip(text(basics.label), TEXT_LIMITS.medium),
@@ -189,6 +209,7 @@ function convert(raw: Dict): ParsedResume {
     location: locationText(basics.location),
     website: clip(website, TEXT_LIMITS.medium),
     linkedin: clip(linkedin, TEXT_LIMITS.medium),
+    profiles: extraProfiles,
     summary: clip(text(basics.summary), TEXT_LIMITS.summary),
     // JSON Resume `basics.image` is a URL, and photos stay local to the browser; the portrait is left for the editor.
     photo: "",

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { MotionConfig, motion, useAnimationControls } from "framer-motion";
 import { Eye, PenLine } from "lucide-react";
 import { CanvasPane } from "@/components/canvas/CanvasPane";
@@ -19,8 +19,16 @@ import { TopBar } from "@/components/TopBar";
 import { PwaRegistrar } from "@/components/PwaRegistrar";
 import { AboutDialog } from "@/components/ui/AboutDialog";
 import { BootScreen } from "@/components/ui/BootScreen";
+import {
+  CommandPalette,
+  ShortcutsDialog,
+  type PaletteAction,
+  type ShortcutGroup,
+} from "@/components/ui/CommandPalette";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { IntroScreen } from "@/components/ui/IntroScreen";
+import { PaneResizer } from "@/components/ui/PaneResizer";
+import { SharePreview } from "@/components/ui/SharePreview";
 import { Toast } from "@/components/ui/Toast";
 import { analyzeResume } from "@/lib/atsAnalyzer";
 import {
@@ -31,8 +39,22 @@ import {
   type AppThemeMode,
 } from "@/lib/appTheme";
 import { BOOT_HOLD_MS, BOOT_HYDRATE_FAILSAFE_MS } from "@/lib/boot-timing";
+import { DENSITY_OPTIONS, PAPER_OPTIONS, THEME_OPTIONS, VIEW_OPTIONS } from "@/lib/design";
+import { buildDocxBlob, paperSizeOf, resumeToDocxParagraphs } from "@/lib/docx";
+import { copyToClipboard, downloadBlob, downloadJson } from "@/lib/download";
 import { markIntroSeen, shouldShowIntro } from "@/lib/introPref";
-import { readEditorSide, writeEditorSide, type EditorSide } from "@/lib/layoutPrefs";
+import { exportFilename, resumeToPlainText } from "@/lib/plainText";
+import { decodeShareSnapshot } from "@/lib/shareLink";
+import { requestFitPages } from "@/lib/studioEvents";
+import { createExportEnvelope } from "@/lib/validation";
+import {
+  DEFAULT_EDITOR_WIDTH,
+  readEditorSide,
+  readEditorWidth,
+  writeEditorSide,
+  writeEditorWidth,
+  type EditorSide,
+} from "@/lib/layoutPrefs";
 import { countWords, getAllBullets } from "@/lib/resumeDisplay";
 import type { ImportSource, ParsedResume } from "@/lib/resumeTextParser";
 import {
@@ -43,11 +65,49 @@ import {
   systemPrefersReducedMotion,
 } from "@/lib/motion/motionPref";
 import { DURATIONS, EASINGS, SPATIAL, SPRINGS } from "@/lib/motion/motion-tokens";
-import { cn } from "@/lib/utils";
+import { cn, isoDateStamp, slugify } from "@/lib/utils";
 import { useResumeStore } from "@/store/useResumeStore";
-import type { EnhanceRequest, ResumeData, SectionId, ToastMessage, ToastTone } from "@/types/resume";
+import type {
+  EnhanceRequest,
+  ResumeData,
+  ResumeSnapshot,
+  SectionId,
+  ToastMessage,
+  ToastTone,
+} from "@/types/resume";
 
 const SPRING = SPRINGS.studio;
+
+const SHORTCUT_GROUPS: ShortcutGroup[] = [
+  {
+    title: "Studio",
+    items: [
+      { keys: "Ctrl / ⌘ + K", label: "Open or close the command palette" },
+      { keys: "Shift + ?", label: "Show the keyboard shortcut list" },
+      { keys: "Alt + 1 … 4", label: "Switch editor tabs: Content, Style, ATS, Tools" },
+      { keys: "Alt + L", label: "Switch to the next resume layout" },
+      { keys: "Alt + T", label: "Toggle the app theme (Light / Black)" },
+      { keys: "Alt + M", label: "Toggle Full / Reduced motion (locked off when the OS asks for reduced motion)" },
+    ],
+  },
+  {
+    title: "Dialogs and palette",
+    items: [
+      { keys: "Esc", label: "Close the open dialog, palette, or intro" },
+      { keys: "Tab / Shift + Tab", label: "Move between controls inside a dialog" },
+      { keys: "↑ / ↓", label: "Move through palette results" },
+      { keys: "Enter", label: "Run the highlighted palette command" },
+    ],
+  },
+  {
+    title: "Editor tabs",
+    items: [
+      { keys: "← / →", label: "Move between tabs while a tab has focus" },
+      { keys: "Home / End", label: "Jump to the first or last tab" },
+    ],
+  },
+];
+
 // The boot hold (BOOT_HOLD_MS, src/lib/boot-timing.ts) is the minimum time the curtain stays up so its
 // staggered steps can be read and the loading bar can reach 100%; skipped for reduced motion.
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -66,7 +126,11 @@ function computeCompletion(data: ResumeData): number {
   check(EMAIL_RE.test(data.profile.email.trim()));
   check(data.profile.phone.trim().length > 0);
   check(data.profile.location.trim().length > 0);
-  check(data.profile.website.trim().length > 0 || data.profile.linkedin.trim().length > 0);
+  check(
+    data.profile.website.trim().length > 0 ||
+      data.profile.linkedin.trim().length > 0 ||
+      data.profile.profiles.some((link) => link.url.trim().length > 0),
+  );
   check(countWords(data.profile.summary) >= 25, 1.5);
   check(data.experience.length > 0, 1.5);
   check(data.experience.some((exp) => exp.bullets.length >= 2));
@@ -93,7 +157,11 @@ function Workspace() {
   const setThemeMode = useResumeStore((state) => state.setThemeMode);
   const appAccent = useResumeStore((state) => state.appAccent);
   const setAppAccent = useResumeStore((state) => state.setAppAccent);
+  const variants = useResumeStore((state) => state.variants);
+  const savedDrafts = useResumeStore((state) => state.snapshots);
   const [editorSide, setEditorSide] = useState<EditorSide>("left");
+  // Editor column width in px. The preview takes the rest of the workspace grid.
+  const [editorWidth, setEditorWidth] = useState<number>(DEFAULT_EDITOR_WIDTH);
   const [mobilePane, setMobilePane] = useState<"editor" | "preview">("editor");
   const [sectionFocus, setSectionFocus] = useState<SectionId | null>(null);
   const [enhanceRequest, setEnhanceRequest] = useState<EnhanceRequest | null>(null);
@@ -104,12 +172,18 @@ function Workspace() {
     source: ImportSource;
   } | null>(null);
   const [aboutOpen, setAboutOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  // Read-only share link (#r=...): decoded from the URL hash, never from saved data.
+  const [shareSnapshot, setShareSnapshot] = useState<ResumeSnapshot | null>(() =>
+    typeof window !== "undefined" ? decodeShareSnapshot(window.location.hash) : null,
+  );
   // The intro greeting opens with the workspace's first render on a first visit, so it is already
   // covering the screen the moment the boot curtain finishes leaving (no effect-driven lag and no
   // frame of the studio before it). `instant` keeps its backdrop opaque on that first open;
   // replays from the brand mark or the About dialog fade in over the studio instead.
   const [intro, setIntro] = useState(() => {
-    const firstVisit = typeof window !== "undefined" && shouldShowIntro();
+    const firstVisit = typeof window !== "undefined" && !shareSnapshot && shouldShowIntro();
     return { open: firstVisit, instant: firstVisit };
   });
   const [toast, setToast] = useState<ToastMessage | null>(null);
@@ -154,10 +228,13 @@ function Workspace() {
     [],
   );
 
-  // Restore the left/right hand preference after mount so server HTML and first paint use the default layout.
+  // Restore the left/right hand preference and the pane split after mount so server HTML and
+  // first paint use the default layout.
   useEffect(() => {
     const saved = readEditorSide();
     if (saved !== "left") setEditorSide(saved);
+    const savedWidth = readEditorWidth();
+    if (savedWidth !== null) setEditorWidth(savedWidth);
   }, []);
 
   // Mirroring the workspace is a two-beat move: both panes first dip toward the side they are
@@ -204,6 +281,21 @@ function Workspace() {
     },
     [editorSide, notify, reduceMotion, editorPanes, canvasPanes],
   );
+
+  const handleEditorWidthChange = useCallback((width: number) => {
+    setEditorWidth(width);
+  }, []);
+
+  const handleEditorWidthCommit = useCallback((width: number) => {
+    setEditorWidth(width);
+    writeEditorWidth(width);
+  }, []);
+
+  const handleEditorWidthReset = useCallback(() => {
+    setEditorWidth(DEFAULT_EDITOR_WIDTH);
+    writeEditorWidth(DEFAULT_EDITOR_WIDTH);
+    notify("Pane split reset to the default size.", "info");
+  }, [notify]);
 
   const handleThemeModeChange = useCallback(
     (mode: AppThemeMode) => {
@@ -261,6 +353,52 @@ function Workspace() {
     [updateBullet, notify],
   );
 
+  const handleApplySplit = useCallback(
+    (experienceId: string, bulletId: string, parts: string[]) => {
+      useResumeStore.getState().splitBullet(experienceId, bulletId, parts);
+      notify("Bullet split into two bullets. The live preview and ATS score refreshed.", "success");
+    },
+    [notify],
+  );
+
+  const handlePaletteExportJson = useCallback(() => {
+    const snapshot = useResumeStore.getState();
+    const envelope = createExportEnvelope({ data: snapshot.data, design: snapshot.design, targetJD: snapshot.targetJD });
+    downloadJson(`aether-cv-${slugify(snapshot.data.profile.fullName || "resume")}-${isoDateStamp()}.json`, envelope);
+    notify("Resume exported as a JSON backup.", "success");
+  }, [notify]);
+
+  const handlePaletteExportDocx = useCallback(() => {
+    const snapshot = useResumeStore.getState();
+    const blob = buildDocxBlob(resumeToDocxParagraphs(snapshot.data, snapshot.design), paperSizeOf(snapshot.design));
+    downloadBlob(exportFilename(snapshot.data, "aether-cv", "docx"), blob);
+    notify("Word .docx resume downloaded.", "success");
+  }, [notify]);
+
+  const handleImportShared = useCallback(() => {
+    if (!shareSnapshot) return;
+    useResumeStore.getState().importSnapshot(shareSnapshot);
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    setShareSnapshot(null);
+    setEditorTab("content");
+    notify("Shared resume imported into your studio. Your saved variants and drafts were kept.", "success");
+  }, [shareSnapshot, notify]);
+
+  const handleExitShared = useCallback(() => {
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    setShareSnapshot(null);
+  }, []);
+
+  const cycleLayout = useCallback(() => {
+    const state = useResumeStore.getState();
+    const order = VIEW_OPTIONS.map((option) => option.id);
+    const index = order.indexOf(state.design.template);
+    const next = order[(index + 1) % order.length];
+    state.setDesign({ template: next });
+    const label = VIEW_OPTIONS.find((option) => option.id === next)?.label ?? next;
+    notify(`Layout switched to ${label}.`, "info");
+  }, [notify]);
+
   const handlePrint = useCallback(() => {
     window.print();
   }, []);
@@ -270,7 +408,12 @@ function Workspace() {
     markIntroSeen();
   }, []);
 
-  const handleOpenAbout = useCallback(() => setAboutOpen(true), []);
+  const handleOpenAbout = useCallback(() => {
+    // The intro sits above modals (z-index 130 vs 80), so close it first; otherwise About opens behind it.
+    setIntro((current) => (current.open ? { open: false, instant: false } : current));
+    if (intro.open) markIntroSeen();
+    setAboutOpen(true);
+  }, [intro.open]);
   const handleOpenIntro = useCallback(() => setIntro({ open: true, instant: false }), []);
 
   const handlePreviewImport = useCallback(
@@ -293,16 +436,291 @@ function Workspace() {
     const skills = parsed.data.skills.length;
     const name = parsed.data.profile.fullName.trim() || "Untitled resume";
     const notes = parsed.warnings.length > 0 ? " Check the import notes for what needs a review." : "";
-    const via = source === "jsonresume" ? " (converted from JSON Resume)" : "";
+    const via =
+      source === "jsonresume"
+        ? " (converted from JSON Resume)"
+        : source === "linkedin"
+          ? " (read from a LinkedIn PDF)"
+          : "";
     notify(
       `Imported “${name}” from ${fileName}${via}: ${roles} role${roles === 1 ? "" : "s"}, ${skills} skill${skills === 1 ? "" : "s"}.${notes}`,
       "success",
     );
   }, [importPreview, notify]);
 
+  // Shared link: follow #r=... changes (for example when the visitor pastes another link).
+  useEffect(() => {
+    const onHash = () => setShareSnapshot(decodeShareSnapshot(window.location.hash));
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
+
+  // Studio keyboard shortcuts. Typing in a field keeps every key for the field;
+  // Ctrl/⌘+K still works from inputs so the palette is always one press away.
+  useEffect(() => {
+    const isTyping = (target: EventTarget | null): boolean => {
+      if (!(target instanceof HTMLElement)) return false;
+      const tag = target.tagName;
+      return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target.isContentEditable;
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return;
+      const mod = event.metaKey || event.ctrlKey;
+      if (mod && !event.altKey && event.key.toLowerCase() === "k") {
+        if (shareSnapshot) return;
+        event.preventDefault();
+        setPaletteOpen((open) => !open);
+        return;
+      }
+      if (shareSnapshot || intro.open || aboutOpen || confirmClear || importPreview || paletteOpen || shortcutsOpen) return;
+      if (isTyping(event.target)) return;
+      if (!mod && !event.altKey && (event.key === "?" || (event.shiftKey && event.key === "/"))) {
+        event.preventDefault();
+        setShortcutsOpen(true);
+        return;
+      }
+      if (event.altKey && !mod) {
+        const tabByCode: Record<string, EditorTab> = {
+          Digit1: "content",
+          Digit2: "style",
+          Digit3: "ats",
+          Digit4: "tools",
+        };
+        const tab = tabByCode[event.code];
+        if (tab) {
+          event.preventDefault();
+          setEditorTab(tab);
+          setMobilePane("editor");
+          return;
+        }
+        if (event.code === "KeyL") {
+          event.preventDefault();
+          cycleLayout();
+          return;
+        }
+        if (event.code === "KeyT") {
+          event.preventDefault();
+          handleThemeModeChange(useResumeStore.getState().themeMode === "light" ? "black" : "light");
+          return;
+        }
+        if (event.code === "KeyM") {
+          event.preventDefault();
+          if (!motionLocked) handleMotionReducedChange(!reduceMotion);
+          return;
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [
+    shareSnapshot,
+    intro.open,
+    aboutOpen,
+    confirmClear,
+    importPreview,
+    paletteOpen,
+    shortcutsOpen,
+    motionLocked,
+    reduceMotion,
+    cycleLayout,
+    handleThemeModeChange,
+    handleMotionReducedChange,
+  ]);
+
+  const paletteActions = useMemo<PaletteAction[]>(() => {
+    const store = useResumeStore.getState();
+    const actions: PaletteAction[] = [
+      {
+        id: "tab-content",
+        group: "Go",
+        label: "Open Content tab",
+        hint: "Alt+1",
+        run: () => {
+          setEditorTab("content");
+          setMobilePane("editor");
+        },
+      },
+      {
+        id: "tab-style",
+        group: "Go",
+        label: "Open Style tab",
+        hint: "Alt+2",
+        run: () => {
+          setEditorTab("style");
+          setMobilePane("editor");
+        },
+      },
+      {
+        id: "tab-ats",
+        group: "Go",
+        label: "Open ATS match tab",
+        hint: "Alt+3",
+        run: () => {
+          setEditorTab("ats");
+          setMobilePane("editor");
+        },
+      },
+      {
+        id: "tab-tools",
+        group: "Go",
+        label: "Open Tools tab (variants, exports, share, cover letter, AI)",
+        hint: "Alt+4",
+        run: () => {
+          setEditorTab("tools");
+          setMobilePane("editor");
+        },
+      },
+      { id: "about", group: "Go", label: "About this project", run: () => setAboutOpen(true) },
+    ];
+
+    for (const option of VIEW_OPTIONS) {
+      actions.push({
+        id: `layout-${option.id}`,
+        group: "Layout",
+        label: `Use ${option.label} layout`,
+        hint: option.hint,
+        run: () => useResumeStore.getState().setDesign({ template: option.id }),
+      });
+    }
+    for (const theme of THEME_OPTIONS) {
+      actions.push({
+        id: `paper-${theme.id}`,
+        group: "Paper",
+        label: `Paper theme: ${theme.label}`,
+        hint: theme.hint,
+        run: () => useResumeStore.getState().setDesign({ theme: theme.id }),
+      });
+    }
+    for (const density of DENSITY_OPTIONS) {
+      actions.push({
+        id: `density-${density.id}`,
+        group: "Paper",
+        label: `Density: ${density.label}`,
+        run: () => useResumeStore.getState().setDesign({ density: density.id }),
+      });
+    }
+    for (const paper of Object.keys(PAPER_OPTIONS) as Array<keyof typeof PAPER_OPTIONS>) {
+      actions.push({
+        id: `size-${paper}`,
+        group: "Paper",
+        label: `Paper size: ${PAPER_OPTIONS[paper].label}`,
+        run: () => useResumeStore.getState().setDesign({ paperSize: paper }),
+      });
+    }
+    actions.push(
+      {
+        id: "guides",
+        group: "Layout",
+        label: `${store.design.showGuides ? "Hide" : "Show"} page-break guides`,
+        run: () => {
+          const state = useResumeStore.getState();
+          state.setDesign({ showGuides: !state.design.showGuides });
+        },
+      },
+      {
+        id: "metrics-band",
+        group: "Layout",
+        label: `${store.design.showMetrics ? "Hide" : "Show"} the impact metric band`,
+        run: () => {
+          const state = useResumeStore.getState();
+          state.setDesign({ showMetrics: !state.design.showMetrics });
+        },
+      },
+      { id: "fit-1", group: "Action", label: "Fit resume to 1 page", run: () => requestFitPages(1) },
+      { id: "fit-2", group: "Action", label: "Fit resume to 2 pages", run: () => requestFitPages(2) },
+      { id: "print", group: "Action", label: "Print / Save as PDF", hint: "Print dialog", run: handlePrint },
+      { id: "export-json", group: "Action", label: "Export JSON backup", run: handlePaletteExportJson },
+      { id: "export-docx", group: "Action", label: "Export Word (.docx)", run: handlePaletteExportDocx },
+      {
+        id: "copy-markdown",
+        group: "Action",
+        label: "Copy resume as Markdown",
+        run: () => {
+          const state = useResumeStore.getState();
+          void copyToClipboard(resumeToPlainText(state.data, state.design, "md")).then((ok) =>
+            notify(
+              ok ? "Resume copied as Markdown." : "Could not copy automatically. Use Tools → Export formats instead.",
+              ok ? "success" : "error",
+            ),
+          );
+        },
+      },
+      {
+        id: "theme-toggle",
+        group: "App",
+        label: `Switch app theme to ${themeMode === "light" ? "Black" : "Light"}`,
+        hint: "Alt+T",
+        run: () => {
+          const state = useResumeStore.getState();
+          handleThemeModeChange(state.themeMode === "light" ? "black" : "light");
+        },
+      },
+    );
+    if (!motionLocked) {
+      actions.push({
+        id: "motion-toggle",
+        group: "App",
+        label: reduceMotion ? "Switch motion to Full" : "Switch motion to Reduced",
+        hint: "Alt+M",
+        run: () => handleMotionReducedChange(!reduceMotion),
+      });
+    }
+    for (const variant of store.variants) {
+      actions.push({
+        id: `variant-${variant.id}`,
+        group: "Variants",
+        label: `Switch to variant: ${variant.name}`,
+        run: () => {
+          useResumeStore.getState().applyVariant(variant.id);
+          notify(`Variant “${variant.name}” loaded with its layout and target job.`, "success");
+        },
+      });
+    }
+    for (const draft of store.snapshots) {
+      actions.push({
+        id: `draft-${draft.id}`,
+        group: "Drafts",
+        label: `Restore draft: ${draft.name}`,
+        run: () => {
+          useResumeStore.getState().restoreDraft(draft.id);
+          notify(`Draft “${draft.name}” restored.`, "info");
+        },
+      });
+    }
+    actions.push({
+      id: "shortcuts",
+      group: "Help",
+      label: "Keyboard shortcuts",
+      hint: "Shift + ?",
+      run: () => setShortcutsOpen(true),
+    });
+    return actions;
+  }, [
+    variants,
+    savedDrafts,
+    design,
+    themeMode,
+    reduceMotion,
+    motionLocked,
+    handlePrint,
+    handleThemeModeChange,
+    handleMotionReducedChange,
+    handlePaletteExportJson,
+    handlePaletteExportDocx,
+    notify,
+  ]);
+
+  if (shareSnapshot) {
+    return <SharePreview snapshot={shareSnapshot} onImport={handleImportShared} onExit={handleExitShared} />;
+  }
+
   return (
     <>
-      <div className="app-shell" data-editor-side={editorSide}>
+      <div
+        className="app-shell"
+        data-editor-side={editorSide}
+        style={{ "--editor-width": `${editorWidth}px` } as CSSProperties}
+      >
         <TopBar
           data={data}
           report={report}
@@ -328,8 +746,10 @@ function Workspace() {
           <motion.button
             type="button"
             role="tab"
+            id="mobile-tab-editor"
             data-pane="editor"
             aria-selected={mobilePane === "editor"}
+            aria-controls="pane-editor"
             className={cn("mobile-switch-btn", mobilePane === "editor" && "is-active")}
             onClick={() => setMobilePane("editor")}
             whileTap={{ scale: 0.96 }}
@@ -349,8 +769,10 @@ function Workspace() {
           <motion.button
             type="button"
             role="tab"
+            id="mobile-tab-preview"
             data-pane="preview"
             aria-selected={mobilePane === "preview"}
+            aria-controls="pane-preview"
             className={cn("mobile-switch-btn", mobilePane === "preview" && "is-active")}
             onClick={() => setMobilePane("preview")}
             whileTap={{ scale: 0.96 }}
@@ -372,6 +794,9 @@ function Workspace() {
 
         <SpatialStage className="workspace-stage" contentClassName="workspace" perspective={SPATIAL.perspective}>
           <div
+            id="pane-editor"
+            role="tabpanel"
+            aria-labelledby="mobile-tab-editor"
             className={cn(
               "workspace-pane editor-slot",
               mobilePane !== "editor" && "is-hidden-mobile",
@@ -389,10 +814,21 @@ function Workspace() {
                 onNotify={notify}
                 activeSection={sectionFocus}
                 onActiveSectionChange={setSectionFocus}
+                onOpenPalette={() => setPaletteOpen(true)}
               />
             </motion.div>
+            <PaneResizer
+              side={editorSide}
+              width={editorWidth}
+              onChange={handleEditorWidthChange}
+              onCommit={handleEditorWidthCommit}
+              onReset={handleEditorWidthReset}
+            />
           </div>
           <div
+            id="pane-preview"
+            role="tabpanel"
+            aria-labelledby="mobile-tab-preview"
             className={cn(
               "workspace-pane canvas-slot",
               mobilePane !== "preview" && "is-hidden-mobile",
@@ -419,12 +855,17 @@ function Workspace() {
         request={enhanceRequest}
         onClose={() => setEnhanceRequest(null)}
         onApply={handleApplyRewrite}
+        onApplySplit={handleApplySplit}
       />
+
+      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} actions={paletteActions} />
+
+      <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} groups={SHORTCUT_GROUPS} />
 
       <ConfirmDialog
         open={confirmClear}
         title="Clear every section?"
-        description="This removes your profile, summary, experience, education, skills, projects, impact metrics, and target job description from this browser. Your layout settings stay as they are. Export a JSON backup first if you might need this content."
+        description="This removes your profile, summary, experience, education, skills, projects, impact metrics, target job description, and cover letter from this browser. Your layout settings stay as they are, and your saved variants and draft snapshots stay. Export a JSON backup first if you might need this content."
         confirmLabel="Clear all content"
         cancelLabel="Keep my resume"
         onCancel={() => setConfirmClear(false)}

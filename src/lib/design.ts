@@ -179,10 +179,23 @@ export const PHOTO_SIZE_OPTIONS: Array<{ id: PhotoSize; label: string }> = [
   { id: "lg", label: "Large" },
 ];
 
-/** Typography limits shared by the design controls and the validator. */
+/**
+ * Safe bounds the automatic fit buttons stay inside. Below these limits text gets
+ * hard to read, so "Fit to 1 page" / "Fit to 2 pages" never go past them.
+ */
+export const SAFE_FIT_LIMITS = {
+  textScale: { min: 0.86, max: 1.2 },
+  lineSpacing: { min: 0.9, max: 1.15 },
+} as const;
+
+/**
+ * Typography limits shared by the design controls, the manual fit popover and the
+ * validator. Manual controls can go past SAFE_FIT_LIMITS (override), and stored values
+ * are kept in this range so reloads and exports do not clamp a manual override away.
+ */
 export const TYPOGRAPHY_LIMITS = {
-  textScale: { min: 0.86, max: 1.2, step: 0.02 },
-  lineSpacing: { min: 0.9, max: 1.15, step: 0.01 },
+  textScale: { min: 0.5, max: 1.4, step: 0.02 },
+  lineSpacing: { min: 0.6, max: 1.6, step: 0.01 },
   sectionScale: { min: 0.78, max: 1.3, step: 0.02 },
 } as const;
 
@@ -271,7 +284,15 @@ export const PAPER_IDS: PaperSize[] = ["a4", "letter"];
 
 export const PAPER_OPTIONS: Record<
   PaperSize,
-  { label: string; width: number; height: number; cssSize: string; margin: string }
+  {
+    label: string;
+    width: number;
+    height: number;
+    cssSize: string;
+    margin: string;
+    /** Printed page box in CSS px: paper minus the @page margins (the area the CV prints in). */
+    print: { width: number; height: number };
+  }
 > = {
   a4: {
     label: "A4",
@@ -279,6 +300,8 @@ export const PAPER_OPTIONS: Record<
     height: 1123,
     cssSize: "A4",
     margin: "12mm 13mm 13mm",
+    // A4 is 210 × 297 mm; margins remove 26 mm across and 25 mm down.
+    print: { width: (184 * 96) / 25.4, height: (272 * 96) / 25.4 },
   },
   letter: {
     label: "Letter",
@@ -286,6 +309,8 @@ export const PAPER_OPTIONS: Record<
     height: 1056,
     cssSize: "Letter",
     margin: "0.48in 0.52in 0.52in",
+    // Letter is 8.5 × 11 in; margins remove 1.04 in across and 1 in down.
+    print: { width: 7.46 * 96, height: 10 * 96 },
   },
 };
 
@@ -314,6 +339,9 @@ export const DEFAULT_DESIGN: DesignSettings = {
   sectionScales: {},
   photoShape: "circle",
   photoSize: "md",
+  printLayout: "editorial",
+  breakBefore: [],
+  keepTogether: [],
 };
 
 /** CSS font stack for a resume font id. */

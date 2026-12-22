@@ -6,6 +6,7 @@ import {
   ArrowDown,
   ArrowUp,
   ChevronDown,
+  Command,
   Eye,
   EyeOff,
   Palette,
@@ -13,6 +14,7 @@ import {
   Rows3,
   ShieldCheck,
   Trash2,
+  Wrench,
 } from "lucide-react";
 import { StudioPanel, StudioTransition } from "@/components/motion/StudioTransition";
 import { TiltCard3D } from "@/components/motion/TiltCard3D";
@@ -26,6 +28,7 @@ import { MetricsForm } from "@/components/editor/MetricsForm";
 import { ProjectsForm } from "@/components/editor/ProjectsForm";
 import { SkillsForm } from "@/components/editor/SkillsForm";
 import { SummaryForm } from "@/components/editor/SummaryForm";
+import { ToolsPanel } from "@/components/editor/ToolsPanel";
 import type { DeleteRequest } from "@/components/editor/deleteRequest";
 import { SECTION_META } from "@/lib/design";
 import { DEPTH, DURATIONS, DETENTS, EASINGS, SPRINGS, TILT } from "@/lib/motion/motion-tokens";
@@ -49,8 +52,8 @@ type AccordionId = "identity" | SectionId;
  * Editor tabs: Content = resume sections, Style = design deck (layout, theme,
  * type), ATS match = analyzer + checklist. Only Content maps to preview sections.
  */
-export type EditorTab = "content" | "style" | "ats";
-const TAB_ORDER: EditorTab[] = ["content", "style", "ats"];
+export type EditorTab = "content" | "style" | "ats" | "tools";
+const TAB_ORDER: EditorTab[] = ["content", "style", "ats", "tools"];
 
 const SECTION_ACCORDION_ORDER: AccordionId[] = [
   "summary",
@@ -111,6 +114,7 @@ export function EditorPane({
   onNotify,
   activeSection,
   onActiveSectionChange,
+  onOpenPalette,
 }: {
   activeTab: EditorTab;
   onTabChange: (tab: EditorTab) => void;
@@ -122,6 +126,8 @@ export function EditorPane({
   /** Section highlighted on the live preview (owned by the workspace). */
   activeSection: SectionId | null;
   onActiveSectionChange: (section: SectionId | null) => void;
+  /** Opens the command palette (Ctrl/⌘ K). */
+  onOpenPalette: () => void;
 }) {
   const data = useResumeStore((state) => state.data);
   const moveSection = useResumeStore((state) => state.moveSection);
@@ -135,6 +141,7 @@ export function EditorPane({
   const contentTabRef = useRef<HTMLButtonElement>(null);
   const styleTabRef = useRef<HTMLButtonElement>(null);
   const atsTabRef = useRef<HTMLButtonElement>(null);
+  const toolsTabRef = useRef<HTMLButtonElement>(null);
 
   const orderedAccordions: AccordionId[] = ["identity", ...data.sectionOrder];
 
@@ -182,7 +189,8 @@ export function EditorPane({
     handleTabChange(nextTab);
     if (nextTab === "content") contentTabRef.current?.focus();
     else if (nextTab === "style") styleTabRef.current?.focus();
-    else atsTabRef.current?.focus();
+    else if (nextTab === "ats") atsTabRef.current?.focus();
+    else toolsTabRef.current?.focus();
   };
 
   const handleNavigateIssue = (target: NonNullable<AnalyzerIssue["target"]>) => {
@@ -325,6 +333,31 @@ export function EditorPane({
           <span className="tab-score" aria-label={`ATS readiness ${report.overall} out of 100`}>
             {report.overall}
           </span>
+        </motion.button>
+        <motion.button
+          ref={toolsTabRef}
+          type="button"
+          role="tab"
+          id="editor-tab-tools"
+          className={cn("editor-tab", activeTab === "tools" && "is-active")}
+          aria-selected={activeTab === "tools"}
+          aria-controls="editor-panel-tools"
+          tabIndex={activeTab === "tools" ? 0 : -1}
+          onClick={() => handleTabChange("tools")}
+          whileHover={DETENTS.hoverSubtle}
+          whileTap={TAP}
+          transition={DETENTS.transition}
+        >
+          {activeTab === "tools" ? (
+            <motion.span
+              layoutId="editor-tab-pill"
+              className="editor-tab-pill"
+              transition={SPRING}
+              aria-hidden="true"
+            />
+          ) : null}
+          <Wrench size={14} aria-hidden="true" />
+          <span className="editor-tab-text">Tools</span>
         </motion.button>
       </div>
 
@@ -538,7 +571,7 @@ export function EditorPane({
           >
             <DesignDeck />
           </StudioPanel>
-        ) : (
+        ) : activeTab === "ats" ? (
           <StudioPanel
             key="ats"
             id="editor-panel-ats"
@@ -547,6 +580,16 @@ export function EditorPane({
             className="editor-panel"
           >
             <AtsPanel report={report} onNavigate={handleNavigateIssue} onNotify={onNotify} />
+          </StudioPanel>
+        ) : (
+          <StudioPanel
+            key="tools"
+            id="editor-panel-tools"
+            role="tabpanel"
+            labelledBy="editor-tab-tools"
+            className="editor-panel"
+          >
+            <ToolsPanel onNotify={onNotify} />
           </StudioPanel>
         )}
         </StudioTransition>
@@ -558,6 +601,18 @@ export function EditorPane({
           Saved locally
         </span>
         <div className="footer-actions">
+          <motion.button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={onOpenPalette}
+            title="Open the command palette (Ctrl / ⌘ + K)"
+            aria-label="Open the command palette"
+            whileTap={TAP}
+            transition={DETENTS.transition}
+          >
+            <Command size={13} aria-hidden="true" />
+            Commands
+          </motion.button>
           <motion.button
             type="button"
             className="btn btn-ghost btn-sm"

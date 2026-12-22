@@ -751,6 +751,112 @@ export function DesignDeck() {
         </p>
       </div>
 
+      <div className="deck-block">
+        <div className="group-head">
+          <span className="group-label" id="print-layout-label">
+            Print layout
+          </span>
+          <span className="group-readout">
+            {design.printLayout === "current"
+              ? `Current · ${VIEW_OPTIONS.find((option) => option.id === design.template)?.shortLabel ?? design.template}`
+              : "ATS Editorial"}
+          </span>
+        </div>
+        <div className="segmented seg-2" role="group" aria-labelledby="print-layout-label">
+          {([
+            { id: "editorial", label: "ATS Editorial" },
+            { id: "current", label: "Current layout" },
+          ] as const).map((option) => {
+            const active = design.printLayout === option.id;
+            return (
+              <button
+                key={option.id}
+                type="button"
+                className={cn("segmented-btn", active && "is-active")}
+                aria-pressed={active}
+                onClick={() => setDesign({ printLayout: option.id })}
+              >
+                {active ? (
+                  <motion.span
+                    layoutId="active-print-pill"
+                    className="segmented-pill"
+                    transition={SPRING}
+                    aria-hidden="true"
+                  />
+                ) : null}
+                <span>{option.label}</span>
+              </button>
+            );
+          })}
+        </div>
+        <p className="group-hint">
+          ATS Editorial prints the crisp single-column layout on white paper. Current layout prints the view and paper
+          theme shown on screen.
+        </p>
+      </div>
+
+      <div className="deck-block">
+        <div className="group-head">
+          <span className="group-label" id="page-flow-label">
+            Page breaks · print
+          </span>
+          <span className="group-readout">
+            {design.breakBefore.length + design.keepTogether.length > 0
+              ? `${design.breakBefore.length + design.keepTogether.length} rule${design.breakBefore.length + design.keepTogether.length === 1 ? "" : "s"}`
+              : "Automatic"}
+          </span>
+        </div>
+        <div className="page-flow-list" role="group" aria-labelledby="page-flow-label">
+          {SECTION_IDS.map((id) => {
+            const startsPage = design.breakBefore.includes(id);
+            const kept = design.keepTogether.includes(id);
+            const name = SECTION_SIZE_LABELS[id];
+            return (
+              <div className="page-flow-row" key={id}>
+                <span className="page-flow-name">{name}</span>
+                <div className="page-flow-keys">
+                  <button
+                    type="button"
+                    className={cn("page-flow-key", startsPage && "is-active")}
+                    aria-pressed={startsPage}
+                    aria-label={`Start ${name} on a new printed page`}
+                    title={startsPage ? "Remove the page break before this section" : "Start this section on a new printed page"}
+                    onClick={() =>
+                      setDesign({
+                        breakBefore: startsPage
+                          ? design.breakBefore.filter((item) => item !== id)
+                          : [...design.breakBefore, id],
+                      })
+                    }
+                  >
+                    New page
+                  </button>
+                  <button
+                    type="button"
+                    className={cn("page-flow-key", kept && "is-active")}
+                    aria-pressed={kept}
+                    aria-label={`Keep ${name} together on one printed page`}
+                    title={kept ? "Allow this section to split across pages" : "Keep this section on one printed page"}
+                    onClick={() =>
+                      setDesign({
+                        keepTogether: kept
+                          ? design.keepTogether.filter((item) => item !== id)
+                          : [...design.keepTogether, id],
+                      })
+                    }
+                  >
+                    Keep together
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        <p className="group-hint">
+          Split warnings and new-page markers appear on the sheet. Rules apply to Print / Save PDF and Word export.
+        </p>
+      </div>
+
       <div className="deck-toggles">
         <div className="toggle-row">
           <div>

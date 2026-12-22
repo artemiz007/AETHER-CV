@@ -1,4 +1,14 @@
-import type { Profile, ResumeData, SectionId, SkillItem } from "@/types/resume";
+import type { ExperienceItem, Profile, ResumeData, SectionId, SkillItem } from "@/types/resume";
+
+/** Roles shown on the resume (hidden roles are skipped everywhere: views, print, ATS). */
+export function visibleExperience(data: ResumeData): ExperienceItem[] {
+  return data.experience.filter((exp) => exp.hidden !== true);
+}
+
+/** Roles the visitor can see and edit in the editor (always all roles). */
+export function visibleExperienceCount(data: ResumeData): number {
+  return visibleExperience(data).length;
+}
 
 const MONTHS = [
   "Jan",
@@ -68,7 +78,7 @@ export function orderedVisibleSections(
 
 export function getAllBullets(data: ResumeData): BulletRef[] {
   const bullets: BulletRef[] = [];
-  for (const exp of data.experience) {
+  for (const exp of visibleExperience(data)) {
     for (const bullet of exp.bullets) {
       bullets.push({
         experienceId: exp.id,
@@ -132,17 +142,106 @@ export function displayName(profile: Profile): string {
   return profile.fullName.trim() || "Your Name";
 }
 
-export function contactItems(profile: Profile): Array<{ key: keyof Profile; value: string }> {
-  const fields: Array<keyof Profile> = [
-    "email",
-    "phone",
-    "location",
-    "website",
-    "linkedin",
-  ];
-  return fields
-    .map((key) => ({ key, value: profile[key].trim() }))
-    .filter((item) => item.value.length > 0);
+/** Most profile links a resume can hold (in addition to the Website and LinkedIn fields). */
+export const MAX_PROFILE_LINKS = 12;
+
+export interface ContactItem {
+  /** "email" | "phone" | "location" | "website" | "linkedin" | "profile-<id>". */
+  key: string;
+  /** Short name used by label-style layouts, e.g. "LinkedIn" or "GitHub". */
+  label: string;
+  /** Text shown on the resume. */
+  value: string;
+  /** Clickable target (https://, mailto:, tel:), or undefined when the item is plain text. */
+  href?: string;
+}
+
+/** Turns a typed link into a safe clickable address. Returns "" for unknown schemes such as javascript:. */
+export function externalHref(raw: string): string {
+  const value = raw.trim();
+  if (!value) return "";
+  if (/^(?:https?:\/\/|mailto:|tel:)/i.test(value)) return value;
+  if (/^\/\//.test(value)) return `https:${value}`;
+  if (/^[a-z][a-z0-9+.-]*:/i.test(value)) return "";
+  return `https://${value}`;
+}
+
+/** "https://www.github.com/me/" → "github.com/me". */
+export function displayUrl(raw: string): string {
+  return raw
+    .trim()
+    .replace(/^https?:\/\//i, "")
+    .replace(/^www\./i, "")
+    .replace(/\/+$/, "");
+}
+
+const KNOWN_PROFILE_HOSTS: Array<[RegExp, string]> = [
+  [/(?:^|\.)linkedin\.com$/i, "LinkedIn"],
+  [/(?:^|\.)github\.com$/i, "GitHub"],
+  [/(?:^|\.)gitlab\.com$/i, "GitLab"],
+  [/(?:^|\.)(?:x|twitter)\.com$/i, "X"],
+  [/(?:^|\.)dribbble\.com$/i, "Dribbble"],
+  [/(?:^|\.)behance\.net$/i, "Behance"],
+  [/(?:^|\.)medium\.com$/i, "Medium"],
+  [/(?:^|\.)stackoverflow\.com$/i, "Stack Overflow"],
+  [/(?:^|\.)kaggle\.com$/i, "Kaggle"],
+  [/(?:^|\.)scholar\.google\.com$/i, "Google Scholar"],
+  [/(?:^|\.)researchgate\.net$/i, "ResearchGate"],
+  [/(?:^|\.)orcid\.org$/i, "ORCID"],
+  [/(?:^|\.)youtube\.com$/i, "YouTube"],
+];
+
+/** Label for a profile link: the typed label, a known platform name, or the address itself. */
+export function profileLabel(raw: string, label = ""): string {
+  const clean = label.trim();
+  if (clean) return clean;
+  let host = "";
+  try {
+    host = new URL(externalHref(raw)).hostname.toLowerCase();
+  } catch {
+    host = "";
+  }
+  for (const [pattern, name] of KNOWN_PROFILE_HOSTS) {
+    if (pattern.test(host)) return name;
+  }
+  return displayUrl(raw) || "Profile";
+}
+
+export function contactItems(profile: Profile): ContactItem[] {
+  const items: ContactItem[] = [];
+  const email = profile.email.trim();
+  if (email) items.push({ key: "email", label: "Email", value: email, href: `mailto:${email}` });
+  const phone = profile.phone.trim();
+  if (phone) {
+    const dial = phone.replace(/[^\d+]/g, "");
+    items.push({
+      key: "phone",
+      label: "Phone",
+      value: phone,
+      href: dial.replace(/\D/g, "").length >= 5 ? `tel:${dial}` : undefined,
+    });
+  }
+  const location = profile.location.trim();
+  if (location) items.push({ key: "location", label: "Location", value: location });
+  const website = profile.website.trim();
+  if (website) {
+    items.push({ key: "website", label: "Portfolio", value: website, href: externalHref(website) || undefined });
+  }
+  const linkedin = profile.linkedin.trim();
+  if (linkedin) {
+    items.push({ key: "linkedin", label: "LinkedIn", value: linkedin, href: externalHref(linkedin) || undefined });
+  }
+  for (const link of profile.profiles ?? []) {
+    const raw = link.url.trim();
+    if (!raw) continue;
+    items.push({
+      key: `profile-${link.id}`,
+      label: profileLabel(raw, link.label),
+      value: displayUrl(raw),
+      href: externalHref(raw) || undefined,
+    });
+  }
+  return items;
 }
 
 export function isSectionEmpty(data: ResumeData, id: SectionId): boolean {
@@ -152,7 +251,7 @@ export function isSectionEmpty(data: ResumeData, id: SectionId): boolean {
     case "metrics":
       return data.metrics.length === 0;
     case "experience":
-      return data.experience.length === 0;
+      return visibleExperience(data).length === 0;
     case "projects":
       return data.projects.length === 0;
     case "education":

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowRight, Info, Layers, ScanSearch, ShieldCheck, Upload } from "lucide-react";
 import { BrandMark } from "./BrandMark";
@@ -8,11 +8,18 @@ import { APP_NAME, APP_VERSION } from "@/lib/design";
 import { DEPTH, DURATIONS, EASINGS, SPRINGS, STAGGER } from "@/lib/motion/motion-tokens";
 
 const HIGHLIGHTS = [
-  { icon: Layers, title: "Three live layouts", copy: "Editorial, timeline, and matrix views of the same resume." },
+  {
+    icon: Layers,
+    title: "Five live layouts",
+    copy: "Editorial, chronicle, matrix, spotlight, and ledger views of the same resume.",
+  },
   { icon: ScanSearch, title: "ATS analyzer", copy: "Keyword and readability scoring against a target role." },
   { icon: Upload, title: "Bring your resume", copy: "Import JSON, PDF, Word .docx, or plain text." },
   { icon: ShieldCheck, title: "Private by default", copy: "No account, no upload — saved in this browser." },
 ];
+
+const FOCUSABLE_SELECTOR =
+  'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 export function IntroScreen({
   open,
@@ -30,17 +37,84 @@ export function IntroScreen({
   onEnter: () => void;
   onOpenAbout: () => void;
 }) {
+  const cardRef = useRef<HTMLDivElement>(null);
+  const openerRef = useRef<HTMLElement | null>(null);
+  const wasOpenRef = useRef(false);
+  const openRef = useRef(open);
+  openRef.current = open;
+
+  // Capture the invoking element before autoFocus lands on the Enter button.
+  if (open && !wasOpenRef.current) {
+    wasOpenRef.current = true;
+    openerRef.current =
+      typeof document !== "undefined" && document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+  } else if (!open && wasOpenRef.current) {
+    wasOpenRef.current = false;
+  }
+
   useEffect(() => {
     if (!open) return;
+    // autoFocus can be undone by StrictMode's mount/cleanup replay (and by a closing About
+    // dialog returning focus), so land focus on the primary action after the commit settles.
+    const focusTimer = window.setTimeout(() => {
+      const currentCard = cardRef.current;
+      if (!currentCard) return;
+      if (document.activeElement instanceof HTMLElement && currentCard.contains(document.activeElement)) return;
+      const preferred =
+        currentCard.querySelector<HTMLElement>("[data-autofocus]") ??
+        currentCard.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
+      preferred?.focus({ preventScroll: true });
+    }, 0);
+
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onEnter();
+      // While a modal is present (for example during its exit animation) it owns Tab and Escape;
+      // otherwise the intro would pull focus back behind the dialog or close both layers at once.
+      if (document.querySelector(".modal-backdrop")) return;
+      if (event.key === "Escape") {
+        event.preventDefault();
+        onEnter();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const currentCard = cardRef.current;
+      if (!currentCard) return;
+      const items = Array.from(currentCard.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR));
+      if (items.length === 0) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      const active = document.activeElement;
+      if (!(active instanceof HTMLElement) || !currentCard.contains(active)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+      } else if (event.shiftKey && active === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && active === last) {
+        event.preventDefault();
+        first.focus();
+      }
     };
     document.addEventListener("keydown", onKey);
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
+      window.clearTimeout(focusTimer);
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = previousOverflow;
+      // StrictMode replays effects while the intro is still open; do not move focus then.
+      if (openRef.current) return;
+      // A modal closing above the intro (e.g. About → Replay intro) returns focus to its own opener.
+      if (document.querySelector(".modal-backdrop")) return;
+      // Return focus to the opener, or the brand button when the intro took over a fresh page.
+      const opener = openerRef.current;
+      const fallback = document.querySelector<HTMLElement>(".brand-btn");
+      const target =
+        opener && opener !== document.body && document.contains(opener) && !opener.closest(".intro-screen")
+          ? opener
+          : fallback;
+      target?.focus({ preventScroll: true });
     };
   }, [open, onEnter]);
 
@@ -57,11 +131,14 @@ export function IntroScreen({
           exit={{ opacity: 0, transition: { duration: DURATIONS.exit - 0.02, ease: EASINGS.in } }}
           transition={{ duration: DURATIONS.base }}
         >
-          <div className="intro-grid" aria-hidden="true" />
-          <div className="intro-glow" aria-hidden="true" />
-          <div className="intro-floor" aria-hidden="true" />
+          <div className="intro-backdrop" aria-hidden="true">
+            <div className="intro-grid" />
+            <div className="intro-glow" />
+            <div className="intro-floor" />
+          </div>
 
           <motion.div
+            ref={cardRef}
             className="intro-card"
             style={{ transformPerspective: DEPTH.perspective.overlay, transformOrigin: "50% 100%" }}
             initial={{ opacity: 0, y: 36, rotateX: 12, scale: 0.94 }}
@@ -82,7 +159,7 @@ export function IntroScreen({
             </div>
 
             <p className="intro-lede">
-              A telemetry-driven resume studio. Edit on the left, watch the resume redraw on the right, score it
+              A telemetry-driven resume studio. Write in the editor, watch the resume redraw beside it, score it
               against your target role, and export an ATS-friendly PDF — all in your browser, with nothing sent to a
               server.
             </p>
