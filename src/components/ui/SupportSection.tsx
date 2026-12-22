@@ -35,7 +35,7 @@ export function SupportSection() {
           rel="noopener noreferrer"
         >
           <Coffee size={15} aria-hidden="true" />
-          Support on Ko-fi
+          Support on Buy Me a Coffee
           <ArrowUpRight size={14} aria-hidden="true" />
         </a>
       </div>
