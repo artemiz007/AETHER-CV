@@ -16,6 +16,7 @@ import type {
   ProjectItem,
   ResumeData,
   ResumeSnapshot,
+  SectionAccent,
   SectionId,
   SkillCategory,
   SkillItem,
@@ -35,6 +36,7 @@ import {
   PHOTO_SHAPE_IDS,
   PHOTO_SIZE_IDS,
   SCHEMA_VERSION,
+  SECTION_ACCENT_IDS,
   SECTION_IDS,
   SKILL_CATEGORIES,
   TEXT_LIMITS,
@@ -279,17 +281,17 @@ function parsePhoto(value: unknown): string {
 }
 
 /** Custom accent colour: a #rgb or #rrggbb hex string, stored lowercase as #rrggbb. */
-function parseCustomAccent(value: unknown): string {
-  if (value === undefined) return DEFAULT_DESIGN.customAccent;
+function parseCustomAccent(value: unknown, key: "customAccent" | "sectionAccentHex" = "customAccent"): string {
+  if (value === undefined) return DEFAULT_DESIGN[key];
   if (typeof value !== "string") {
     throw new ResumeValidationError(
-      `Design setting design.customAccent must be a hex colour such as "#7c3aed", but it is ${kindOf(value)}.`,
+      `Design setting design.${key} must be a hex colour such as "#7c3aed", but it is ${kindOf(value)}.`,
     );
   }
   const normalized = normalizeHexColor(value);
   if (!normalized) {
     throw new ResumeValidationError(
-      `Design setting design.customAccent is "${value.slice(0, 24)}", which is not a valid hex colour. Use 3 or 6 hex digits, for example "#7c3aed".`,
+      `Design setting design.${key} is "${value.slice(0, 24)}", which is not a valid hex colour. Use 3 or 6 hex digits, for example "#7c3aed".`,
     );
   }
   return normalized;
@@ -481,7 +483,7 @@ function parseDesign(raw: unknown): DesignSettings {
     key: keyof DesignSettings,
     allowed: readonly T[],
   ): T => (r[key] === undefined ? (DEFAULT_DESIGN[key] as T) : oneOf<T>(r[key], allowed, `design.${key}`));
-  const pickBoolean = (key: "showGuides" | "showMetrics"): boolean => {
+  const pickBoolean = (key: "showGuides" | "showMetrics" | "sectionTint"): boolean => {
     const value = r[key];
     if (value === undefined) return DEFAULT_DESIGN[key];
     if (typeof value !== "boolean") {
@@ -502,6 +504,9 @@ function parseDesign(raw: unknown): DesignSettings {
     showMetrics: pickBoolean("showMetrics"),
     fontFamily: pick<FontId>("fontFamily", FONT_IDS),
     customAccent: parseCustomAccent(r.customAccent),
+    sectionAccent: pick<SectionAccent>("sectionAccent", SECTION_ACCENT_IDS),
+    sectionAccentHex: parseCustomAccent(r.sectionAccentHex, "sectionAccentHex"),
+    sectionTint: pickBoolean("sectionTint"),
     textScale: pickNumber(r, "textScale", TYPOGRAPHY_LIMITS.textScale),
     lineSpacing: pickNumber(r, "lineSpacing", TYPOGRAPHY_LIMITS.lineSpacing),
     sectionScales: parseSectionScales(r.sectionScales),

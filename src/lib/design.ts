@@ -7,6 +7,7 @@ import type {
   PaperSize,
   PhotoShape,
   PhotoSize,
+  SectionAccent,
   SectionId,
   SkillCategory,
   ThemeId,
@@ -72,7 +73,15 @@ export const SECTION_META: Record<
   },
 };
 
-export const VIEW_IDS: ViewMode[] = ["editorial", "chronicle", "matrix", "spotlight", "ledger"];
+export const VIEW_IDS: ViewMode[] = [
+  "editorial",
+  "chronicle",
+  "matrix",
+  "spotlight",
+  "ledger",
+  "meridian",
+  "atelier",
+];
 
 export const VIEW_OPTIONS: Array<{
   id: ViewMode;
@@ -116,7 +125,23 @@ export const VIEW_OPTIONS: Array<{
     hint: "Ruled, traditional single column",
     index: "05",
   },
+  {
+    id: "meridian",
+    label: "Meridian Band",
+    shortLabel: "Meridian",
+    hint: "Colour header band, side labels",
+    index: "06",
+  },
+  {
+    id: "atelier",
+    label: "Atelier Minimal",
+    shortLabel: "Atelier",
+    hint: "Centred, gallery-clean spacing",
+    index: "07",
+  },
 ];
+
+export const SECTION_ACCENT_IDS: SectionAccent[] = ["accent", "custom", "ink"];
 
 export const FONT_IDS: FontId[] = ["inter", "grotesk", "manrope", "lora", "georgia", "mono"];
 
@@ -334,6 +359,9 @@ export const DEFAULT_DESIGN: DesignSettings = {
   showMetrics: true,
   fontFamily: "inter",
   customAccent: DEFAULT_CUSTOM_ACCENT,
+  sectionAccent: "accent",
+  sectionAccentHex: DEFAULT_CUSTOM_ACCENT,
+  sectionTint: false,
   textScale: 1,
   lineSpacing: 1,
   sectionScales: {},
@@ -382,6 +410,35 @@ export function withSectionScale(
   if (value === null || Math.abs(value - 1) < 0.005) delete next[id];
   else next[id] = clamp(Math.round(value * 100) / 100, TYPOGRAPHY_LIMITS.sectionScale.min, TYPOGRAPHY_LIMITS.sectionScale.max);
   return next;
+}
+
+/**
+ * Inline variables for the section colour mode (accents, tints). The stylesheet
+ * defaults --sec-* to the sheet accent; these override it when the visitor picks
+ * a custom section colour or plain ink.
+ */
+export function sectionColorCssVars(
+  design: Pick<DesignSettings, "sectionAccent" | "sectionAccentHex" | "theme">,
+): CSSProperties {
+  if (design.sectionAccent === "ink") {
+    const dark = themeMode(design.theme) === "dark";
+    return {
+      "--sec-accent": "var(--ink)",
+      "--sec-bright": "var(--ink)",
+      "--sec-tint": dark ? "rgba(255, 255, 255, 0.08)" : "rgba(17, 24, 39, 0.06)",
+      "--sec-tint-strong": dark ? "rgba(255, 255, 255, 0.14)" : "rgba(17, 24, 39, 0.11)",
+    } as CSSProperties;
+  }
+  if (design.sectionAccent === "custom") {
+    const vars = accentCssVars(design.sectionAccentHex, design.theme) as Record<string, string>;
+    return {
+      "--sec-accent": vars["--accent"],
+      "--sec-bright": vars["--accent-bright"],
+      "--sec-tint": vars["--tint"],
+      "--sec-tint-strong": vars["--tint-strong"],
+    } as CSSProperties;
+  }
+  return {} as CSSProperties;
 }
 
 export const TEXT_LIMITS = {

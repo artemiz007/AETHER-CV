@@ -116,6 +116,8 @@ export interface ResumeState extends ResumeSnapshot {
   removeMetric: (id: string) => void;
 
   moveSection: (id: SectionId, direction: -1 | 1) => void;
+  /** Drag reorder: move `id` next to `targetId` in the section order. */
+  moveSectionTo: (id: SectionId, targetId: SectionId) => void;
   toggleSectionHidden: (id: SectionId) => void;
 
   setDesign: (patch: Partial<DesignSettings>) => void;
@@ -522,6 +524,19 @@ export const useResumeStore = create<ResumeState>()(
             ),
           },
         })),
+
+      moveSectionTo: (id, targetId) =>
+        set((state) => {
+          const order = state.data.sectionOrder;
+          const from = order.indexOf(id);
+          const to = order.indexOf(targetId);
+          if (from < 0 || to < 0 || from === to) return state;
+          const next = order.filter((section) => section !== id);
+          const targetIndex = next.indexOf(targetId);
+          if (targetIndex < 0) return state;
+          next.splice(from < to ? targetIndex + 1 : targetIndex, 0, id);
+          return { data: { ...state.data, sectionOrder: next } };
+        }),
 
       toggleSectionHidden: (id) =>
         set((state) => {

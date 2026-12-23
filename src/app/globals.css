@@ -5890,15 +5890,26 @@ html[data-theme="light"] .accent-key-ring {
   .topbar .telemetry { padding: 3px; }
 }
 
-/* Compact view tabs on narrow phones: icons drop so all five labelled layouts fit. */
-@media (max-width: 440px) {
+/* Seven layout tabs: compact view switch so it stays inside the canvas toolbar.
+   - 1024-1279px (narrow preview beside the editor): labels only, smaller type.
+   - <=720px: tighter padding, wrap if needed.
+   - <=560px: icon-only keys (title + aria-label keep the layout name). */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .view-switch-btn { padding: 0 7px; gap: 0; font-size: 11px; }
+  .view-switch-btn svg { display: none; }
+}
+@media (max-width: 720px) {
+  .view-switch-btn { padding: 0 7px; gap: 4px; font-size: 11px; }
+}
+@media (max-width: 560px) {
   .view-switch { padding: 2px; gap: 1px; }
   .view-switch-btn {
-    padding: 0 4px;
+    flex: 0 1 auto;
+    padding: 0 9px;
     gap: 0;
-    font-size: 11.5px;
   }
-  .view-switch-btn svg { display: none; }
+  .view-switch-btn span { display: none; }
+  .view-switch-btn svg { display: inline; }
 }
 
 /* ---------- Print safety net: the printed CV never carries glass ---------- */
@@ -7672,4 +7683,119 @@ html[data-theme="black"] .summary-meter.is-long {
 
 .summary-meter.is-good .summary-meter-text {
   color: var(--ink);
+}
+
+/* ---------- Meridian / Atelier deck thumbnails ---------- */
+
+.view-thumb-meridian,
+.view-thumb-atelier {
+  padding: 0;
+  background: #ffffff;
+}
+
+.vt-band {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 17px;
+  background: #0e7490;
+}
+.vt-band-line {
+  position: absolute;
+  height: 2px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.75);
+}
+.vt-b1 { top: 6px; left: 8px; width: 34%; height: 3px; background: #ffffff; }
+.vt-b2 { top: 11px; left: 8px; width: 24%; }
+.vt-mr-label {
+  position: absolute;
+  left: 8px;
+  height: 2px;
+  width: 17%;
+  background: #0e7490;
+}
+.vt-ml1 { top: 27px; }
+.vt-ml2 { top: 43px; }
+.vt-mr-line {
+  position: absolute;
+  left: 33%;
+  height: 2px;
+  border-radius: 2px;
+  background: rgba(15, 23, 42, 0.3);
+}
+.vt-mdr1 { top: 24px; width: 48%; height: 3px; background: #0f172a; }
+.vt-mdr2 { top: 29px; width: 54%; }
+.vt-mdr3 { top: 40px; width: 44%; height: 3px; background: #0f172a; }
+.vt-mdr4 { top: 45px; width: 52%; }
+
+.vt-at-name {
+  position: absolute;
+  left: 50%;
+  top: 10px;
+  width: 40%;
+  height: 4px;
+  border-radius: 2px;
+  background: #0f172a;
+  transform: translateX(-50%);
+}
+.vt-at-head {
+  position: absolute;
+  left: 50%;
+  top: 17px;
+  width: 26%;
+  height: 2px;
+  background: #0e7490;
+  transform: translateX(-50%);
+}
+.vt-at-rule {
+  position: absolute;
+  left: 50%;
+  top: 27px;
+  width: 14%;
+  height: 2px;
+  background: #0e7490;
+  transform: translateX(-50%);
+}
+.vt-at-line {
+  position: absolute;
+  left: 18%;
+  right: 18%;
+  height: 2px;
+  border-radius: 2px;
+  background: rgba(15, 23, 42, 0.3);
+}
+.vt-atl1 { top: 35px; }
+.vt-atl2 { top: 41px; }
+.vt-atl3 { top: 47px; }
+
+/* Section drag handle in the Content tab */
+.accordion-drag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 1px;
+  color: var(--muted);
+  opacity: 0.55;
+  cursor: grab;
+  transition: opacity 0.15s ease, color 0.15s ease;
+}
+
+.accordion-head:hover .accordion-drag {
+  opacity: 0.95;
+  color: var(--ink);
+}
+
+.accordion-head.is-dragging-section {
+  opacity: 0.5;
+}
+
+
+/* Safety net for a dragged-narrow preview: the layout tabs wrap instead of
+   pushing the toolbar wider than the pane. */
+.view-switch {
+  min-width: 0;
+  max-width: 100%;
+  flex-wrap: wrap;
 }

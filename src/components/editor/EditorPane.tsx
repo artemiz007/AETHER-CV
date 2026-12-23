@@ -1,6 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type DragEvent,
+  type KeyboardEvent,
+} from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowDown,
@@ -9,6 +16,7 @@ import {
   Command,
   Eye,
   EyeOff,
+  GripVertical,
   Palette,
   RefreshCw,
   Rows3,
@@ -131,7 +139,31 @@ export function EditorPane({
 }) {
   const data = useResumeStore((state) => state.data);
   const moveSection = useResumeStore((state) => state.moveSection);
+  const moveSectionTo = useResumeStore((state) => state.moveSectionTo);
   const toggleSectionHidden = useResumeStore((state) => state.toggleSectionHidden);
+
+  // Drag reorder of the summary accordions: dragging a section header onto another
+  // section moves it there. The ↑ / ↓ buttons stay as the keyboard path.
+  const [dragSection, setDragSection] = useState<AccordionId | null>(null);
+  const dragSectionRef = useRef<SectionId | null>(null);
+  const handleSectionDragStart = (event: DragEvent<HTMLDivElement>, id: AccordionId) => {
+    if (id === "identity") return;
+    dragSectionRef.current = id;
+    setDragSection(id);
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData("text/plain", id);
+  };
+  const handleSectionDragOver = (event: DragEvent<HTMLDivElement>, id: AccordionId) => {
+    const dragged = dragSectionRef.current;
+    if (!dragged || id === "identity" || dragged === id) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "move";
+    moveSectionTo(dragged, id);
+  };
+  const handleSectionDragEnd = () => {
+    dragSectionRef.current = null;
+    setDragSection(null);
+  };
 
   const [openSections, setOpenSections] = useState<Set<AccordionId>>(
     () => new Set<AccordionId>(["summary"]),
@@ -450,7 +482,14 @@ export function EditorPane({
                       lift={1.012}
                       liftZ={6}
                     >
-                    <div className="accordion-head">
+                    <div
+                      className={cn("accordion-head", dragSection === id && "is-dragging-section")}
+                      draggable={!isIdentity}
+                      onDragStart={(event) => handleSectionDragStart(event, id)}
+                      onDragOver={(event) => handleSectionDragOver(event, id)}
+                      onDrop={(event) => event.preventDefault()}
+                      onDragEnd={handleSectionDragEnd}
+                    >
                       <button
                         type="button"
                         id={triggerId}
@@ -480,6 +519,13 @@ export function EditorPane({
 
                       {!isIdentity ? (
                         <div className="accordion-actions" role="group" aria-label={`${label} section controls`}>
+                          <span
+                            className="accordion-drag"
+                            title="Drag to reorder sections"
+                            aria-hidden="true"
+                          >
+                            <GripVertical size={13} />
+                          </span>
                           <motion.button
                             type="button"
                             className="icon-btn icon-btn-xs"

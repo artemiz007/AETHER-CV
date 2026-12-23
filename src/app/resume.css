@@ -1781,3 +1781,359 @@
     page-break-inside: avoid;
   }
 }
+
+/* ---------- Section colour: headings, rules and markers follow --sec-* ---------- */
+
+.resume-sheet {
+  --sec-accent: var(--accent);
+  --sec-bright: var(--accent-bright);
+  --sec-tint: var(--tint);
+  --sec-tint-strong: var(--tint-strong);
+}
+
+/* Re-bind the accent family inside every section body so the section colour
+   chosen in Style wins there, while the name header keeps the main accent. */
+.resume-sheet .rv-sec-body {
+  --accent: var(--sec-accent);
+  --accent-bright: var(--sec-bright);
+  --tint: var(--sec-tint);
+  --tint-strong: var(--sec-tint-strong);
+}
+
+/* Optional tinted band behind section headings. */
+.resume-sheet.has-sec-tint .rv-section-head,
+.resume-sheet.has-sec-tint .lg-sec-head,
+.resume-sheet.has-sec-tint .sp-side-head,
+.resume-sheet.has-sec-tint .mr-sec-head,
+.resume-sheet.has-sec-tint .at-sec-head {
+  background: var(--tint-strong);
+  border-radius: 6px;
+  padding: 5px 10px;
+  margin-left: -10px;
+  margin-right: -10px;
+}
+
+.resume-sheet.has-sec-tint .at-sec-head {
+  margin-left: auto;
+  margin-right: auto;
+  padding: 6px 16px;
+  width: fit-content;
+}
+
+.resume-sheet.has-sec-tint .mx-cell-head {
+  background: var(--tint-strong);
+  border-radius: 6px;
+  padding: 4px 8px;
+  margin: -4px -8px 6px;
+}
+
+/* ---------- Meridian Band (mr-*) ---------- */
+
+.rv-meridian {
+  display: flex;
+  flex-direction: column;
+  margin-top: 0;
+}
+
+.mr-header {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin: calc(var(--pad-top) * -1) calc(var(--pad-x) * -1) 0;
+  padding: calc(var(--pad-top) * 0.85) var(--pad-x) calc(var(--pad-top) * 0.78);
+  background:
+    linear-gradient(118deg, rgba(255, 255, 255, 0.16), rgba(0, 0, 0, 0.14)),
+    var(--accent);
+  color: var(--panel);
+}
+
+.mr-header .rv-photo-wrap {
+  flex: none;
+  border-color: rgba(255, 255, 255, 0.5);
+  box-shadow: 0 10px 26px -12px rgba(0, 0, 0, 0.5);
+}
+
+.mr-header-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.mr-name {
+  margin: 0;
+  font-family: var(--display);
+  font-size: calc(var(--fs-name) * 0.84);
+  font-weight: 700;
+  line-height: 1.08;
+  letter-spacing: 0.01em;
+  color: inherit;
+}
+
+.mr-headline {
+  margin: 0;
+  font-size: 1em;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  opacity: 0.92;
+}
+
+.mr-header .rv-contact {
+  margin-top: 5px;
+  gap: 4px 12px;
+  color: inherit;
+}
+
+.mr-header .rv-contact-item {
+  color: inherit;
+  font-size: 0.88em;
+}
+
+.mr-header .rv-contact-item + .rv-contact-item::before {
+  background: currentColor;
+  opacity: 0.6;
+}
+
+.mr-header .rv-contact-link:hover {
+  color: inherit;
+  text-decoration: underline;
+}
+
+.mr-sections {
+  padding-top: calc(var(--gap) * 0.7);
+  display: flex;
+  flex-direction: column;
+}
+
+.mr-section {
+  margin-top: calc(var(--gap) * 1.1);
+}
+
+.mr-section:first-of-type {
+  margin-top: 0;
+}
+
+.mr-row {
+  display: grid;
+  grid-template-columns: 116px minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.mr-gutter {
+  padding-top: 1px;
+}
+
+.mr-sec-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mr-sec-index {
+  font-family: var(--mono);
+  font-size: 0.72em;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+}
+
+.mr-sec-title {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 0.82em;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  line-height: 1.3;
+  color: var(--accent);
+}
+
+.mr-body {
+  min-width: 0;
+}
+
+.mr-item + .mr-item {
+  margin-top: calc(var(--gap) * 0.62);
+}
+
+.mr-item-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.mr-item-heading {
+  min-width: 0;
+}
+
+.mr-role {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 1.06em;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.mr-company {
+  margin: 1px 0 0;
+  font-size: 0.94em;
+  font-weight: 500;
+  color: var(--accent);
+}
+
+.mr-dates {
+  flex: none;
+  font-family: var(--mono);
+  font-size: 0.78em;
+  letter-spacing: 0.02em;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.mr-summary {
+  margin: 0;
+  color: var(--ink-soft);
+}
+
+.mr-bullets {
+  margin-top: 5px;
+}
+
+.mr-project-desc,
+.mr-edu-details {
+  margin: 4px 0 0;
+  color: var(--ink-soft);
+}
+
+/* ---------- Atelier Minimal (at-*) ---------- */
+
+.rv-atelier {
+  display: flex;
+  flex-direction: column;
+}
+
+.at-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 5px;
+  padding-bottom: calc(var(--gap) * 0.85);
+}
+
+.at-header .rv-photo-wrap {
+  margin-bottom: 7px;
+}
+
+.at-name {
+  margin: 0;
+  font-size: calc(var(--fs-name) * 0.86);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  line-height: 1.12;
+}
+
+.at-headline {
+  margin: 0;
+  font-size: 0.8em;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.at-header .rv-contact {
+  justify-content: center;
+  margin-top: 4px;
+}
+
+.at-section {
+  margin-top: calc(var(--gap) * 1.05);
+}
+
+.at-section:first-of-type {
+  margin-top: 0;
+}
+
+.at-sec-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: calc(var(--gap) * 0.55);
+}
+
+.at-sec-title {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 0.8em;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.at-sec-rule {
+  width: 28px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.at-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.at-item + .at-item {
+  margin-top: calc(var(--gap) * 0.6);
+}
+
+.at-item-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.at-role {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 1.05em;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.at-company {
+  margin: 1px 0 0;
+  font-size: 0.94em;
+  font-weight: 500;
+  color: var(--accent);
+}
+
+.at-dates {
+  flex: none;
+  font-family: var(--mono);
+  font-size: 0.78em;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.at-summary {
+  max-width: 64ch;
+  margin: 0 auto;
+  text-align: center;
+  color: var(--ink-soft);
+}
+
+.at-bullets {
+  margin-top: 5px;
+}
+
+.at-project-desc,
+.at-edu-details {
+  margin: 4px 0 0;
+  color: var(--ink-soft);
+}

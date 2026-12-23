@@ -32,7 +32,7 @@ import {
 import { DETENTS, SPRINGS, TILT } from "@/lib/motion/motion-tokens";
 import { clamp, cn } from "@/lib/utils";
 import { useResumeStore } from "@/store/useResumeStore";
-import type { SectionId, ThemeId, ViewMode } from "@/types/resume";
+import type { SectionAccent, SectionId, ThemeId, ViewMode } from "@/types/resume";
 import { Switch } from "@/components/ui/FormControls";
 
 const SPRING = SPRINGS.studio;
@@ -47,6 +47,13 @@ const MODE_OPTIONS: Array<{
 }> = [
   { id: "light", label: "Light", hint: "Paper stocks" },
   { id: "dark", label: "Dark", hint: "Nocturne" },
+];
+
+/** Section colour modes offered in the Style tab. */
+const SECTION_ACCENT_OPTIONS: Array<{ id: SectionAccent; label: string; hint: string }> = [
+  { id: "accent", label: "Match accent", hint: "Section titles use the resume accent colour" },
+  { id: "custom", label: "Custom", hint: "A separate colour just for section titles" },
+  { id: "ink", label: "Ink only", hint: "Neutral headings, no section colour" },
 ];
 
 /** Short names for the per-section size rows. */
@@ -108,6 +115,33 @@ function ViewThumb({ view }: { view: ViewMode }) {
         <i className="vt-main-line vt-m3" />
         <i className="vt-main-line vt-m4" />
         <i className="vt-main-line vt-m5" />
+      </span>
+    );
+  }
+  if (view === "meridian") {
+    return (
+      <span className="view-thumb view-thumb-meridian" aria-hidden="true">
+        <i className="vt-band" />
+        <i className="vt-band-line vt-b1" />
+        <i className="vt-band-line vt-b2" />
+        <i className="vt-mr-label vt-ml1" />
+        <i className="vt-mr-line vt-m1" />
+        <i className="vt-mr-line vt-m2" />
+        <i className="vt-mr-label vt-ml2" />
+        <i className="vt-mr-line vt-m3" />
+        <i className="vt-mr-line vt-m4" />
+      </span>
+    );
+  }
+  if (view === "atelier") {
+    return (
+      <span className="view-thumb view-thumb-atelier" aria-hidden="true">
+        <i className="vt-at-name" />
+        <i className="vt-at-head" />
+        <i className="vt-at-rule" />
+        <i className="vt-at-line vt-al1" />
+        <i className="vt-at-line vt-al2" />
+        <i className="vt-at-line vt-al3" />
       </span>
     );
   }
@@ -233,6 +267,24 @@ export function DesignDeck() {
     setHexDraft(`#${digits}`);
     if (digits.length === 6) setDesign({ accent: "custom", customAccent: `#${digits.toLowerCase()}` });
   };
+  // Section colour: same picker pattern as the custom accent, applies to headings, rules and markers.
+  const [sectionHexDraft, setSectionHexDraft] = useState(design.sectionAccentHex.toUpperCase());
+  useEffect(() => {
+    setSectionHexDraft(design.sectionAccentHex.toUpperCase());
+  }, [design.sectionAccentHex]);
+  const sectionHexValid = /^#[0-9a-fA-F]{6}$/.test(sectionHexDraft);
+  const sectionCustom = design.sectionAccent === "custom";
+  const pickSectionColour = (raw: string) => {
+    const next = normalizeHexColor(raw) ?? DEFAULT_CUSTOM_ACCENT;
+    setDesign({ sectionAccent: "custom", sectionAccentHex: next });
+  };
+  const handleSectionHexInput = (raw: string) => {
+    const digits = raw.replace(/[^0-9a-fA-F]/g, "").toUpperCase().slice(0, 6);
+    setSectionHexDraft(`#${digits}`);
+    if (digits.length === 6) setDesign({ sectionAccent: "custom", sectionAccentHex: `#${digits.toLowerCase()}` });
+  };
+  const sectionAccentOption =
+    SECTION_ACCENT_OPTIONS.find((option) => option.id === design.sectionAccent) ?? SECTION_ACCENT_OPTIONS[0];
   const tunedSections = SECTION_IDS.filter((id) => Math.abs(sectionScale(design, id) - 1) >= 0.005).length;
   const activeFont = FONT_OPTIONS.find((option) => option.id === design.fontFamily) ?? FONT_OPTIONS[0];
 
@@ -457,6 +509,98 @@ export function DesignDeck() {
         <p className="group-hint">
           The picked colour is contrast-adjusted per paper — lightened on Nocturne, deepened on light stocks — so
           headings, rules, and highlights stay readable.
+        </p>
+      </div>
+
+      <div className="deck-block">
+        <div className="group-head">
+          <span className="group-label" id="section-colour-label">
+            Section colour
+          </span>
+          <span className="group-readout">
+            {sectionAccentOption.label}
+            {design.sectionTint ? " · tinted headings" : ""}
+          </span>
+        </div>
+        <div className="segmented seg-3" role="group" aria-labelledby="section-colour-label">
+          {SECTION_ACCENT_OPTIONS.map((option) => {
+            const active = design.sectionAccent === option.id;
+            return (
+              <button
+                key={option.id}
+                type="button"
+                className={cn("segmented-btn", active && "is-active")}
+                aria-pressed={active}
+                aria-label={`${option.label}: ${option.hint}`}
+                title={option.hint}
+                onClick={() => setDesign({ sectionAccent: option.id })}
+              >
+                {active ? (
+                  <motion.span
+                    layoutId="active-section-accent-pill"
+                    className="segmented-pill"
+                    transition={SPRING}
+                    aria-hidden="true"
+                  />
+                ) : null}
+                <span>{option.label}</span>
+              </button>
+            );
+          })}
+        </div>
+        {sectionCustom ? (
+          <div className="accent-custom-row is-active">
+            <label className="accent-picker is-active">
+              <span className="accent-picker-orb" aria-hidden="true">
+                <span className="accent-picker-chip" style={{ backgroundColor: design.sectionAccentHex }} />
+              </span>
+              <span className="accent-picker-copy">
+                <span className="accent-picker-name">Section colour picker</span>
+                <span className="accent-picker-hint">Pick any colour for section titles</span>
+              </span>
+              <input
+                type="color"
+                className="accent-picker-input"
+                value={design.sectionAccentHex}
+                aria-label="Pick a custom section colour"
+                onChange={(event) => pickSectionColour(event.target.value)}
+              />
+            </label>
+            <label className={cn("accent-hex", !sectionHexValid && "is-invalid")} title="Hex colour, e.g. 7C3AED">
+              <span className="accent-hex-hash" aria-hidden="true">
+                #
+              </span>
+              <input
+                className="accent-hex-input"
+                value={sectionHexDraft.replace("#", "")}
+                onChange={(event) => handleSectionHexInput(event.target.value)}
+                maxLength={6}
+                spellCheck={false}
+                autoComplete="off"
+                autoCapitalize="characters"
+                inputMode="text"
+                aria-label="Custom section colour hex, six hex digits"
+                aria-invalid={!sectionHexValid}
+              />
+            </label>
+          </div>
+        ) : null}
+        <div className="toggle-row toggle-row-compact">
+          <div>
+            <span className="toggle-title" id="section-tint-label">
+              Tinted section headings
+            </span>
+            <span className="toggle-hint">Soft colour band behind each section title</span>
+          </div>
+          <Switch
+            checked={design.sectionTint}
+            onChange={(checked) => setDesign({ sectionTint: checked })}
+            label="Tint section headings"
+          />
+        </div>
+        <p className="group-hint">
+          Section colour styles the section titles, rules, bullet markers, skill labels and metric numbers. The name,
+          headline and contact row keep the main accent.
         </p>
       </div>
 

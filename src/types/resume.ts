@@ -6,7 +6,17 @@ export type SectionId =
   | "education"
   | "skills";
 
-export type ViewMode = "editorial" | "chronicle" | "matrix" | "spotlight" | "ledger";
+export type ViewMode =
+  | "editorial"
+  | "chronicle"
+  | "matrix"
+  | "spotlight"
+  | "ledger"
+  | "meridian"
+  | "atelier";
+
+/** Colour mode for section headings, rules and markers (separate from the identity accent). */
+export type SectionAccent = "accent" | "custom" | "ink";
 
 export type ThemeId = "crisp" | "archive" | "nocturne" | "slate" | "sage";
 
@@ -129,6 +139,12 @@ export interface DesignSettings {
   fontFamily: FontId;
   /** Custom accent colour as #rrggbb (used when accent is "custom"). */
   customAccent: string;
+  /** Colour used for section headings, rules and markers: follow the accent, a custom colour, or ink. */
+  sectionAccent: SectionAccent;
+  /** Custom section colour as #rrggbb (used when sectionAccent is "custom"). */
+  sectionAccentHex: string;
+  /** Tinted band behind section headings. */
+  sectionTint: boolean;
   /** Global text size multiplier (1 = the density preset's size). */
   textScale: number;
   /** Line spacing multiplier applied on top of the density preset (1 = unchanged). */

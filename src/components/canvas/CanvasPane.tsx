@@ -3,9 +3,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import {
+  AlignCenter,
   FileText,
   GitCommitVertical,
   LayoutGrid,
+  LayoutPanelTop,
   Minus,
   PanelLeft,
   Plus,
@@ -60,6 +62,8 @@ const VIEW_ICONS: Record<ViewMode, typeof FileText> = {
   matrix: LayoutGrid,
   spotlight: PanelLeft,
   ledger: ScrollText,
+  meridian: LayoutPanelTop,
+  atelier: AlignCenter,
 };
 
 export function CanvasPane({

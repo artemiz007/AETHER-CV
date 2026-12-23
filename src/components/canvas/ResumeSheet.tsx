@@ -3,18 +3,28 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { AnimatePresence, motion, type Variants } from "framer-motion";
 import { useStudioMotion } from "@/components/motion/MotionProvider";
-import { PAPER_OPTIONS, VIEW_OPTIONS, accentCssVars, designCssVars } from "@/lib/design";
+import { PAPER_OPTIONS, VIEW_OPTIONS, accentCssVars, designCssVars, sectionColorCssVars } from "@/lib/design";
 import { DURATIONS, EASINGS, TILT } from "@/lib/motion/motion-tokens";
 import { cn } from "@/lib/utils";
 import type { DesignSettings, ResumeData, SectionId, ViewMode } from "@/types/resume";
+import { AtelierView } from "./views/AtelierView";
 import { ChronicleView } from "./views/ChronicleView";
 import { ExecutiveView } from "./views/ExecutiveView";
 import { LedgerView } from "./views/LedgerView";
 import { MatrixView } from "./views/MatrixView";
+import { MeridianView } from "./views/MeridianView";
 import { SpotlightView } from "./views/SpotlightView";
 
 /** Reading order of the layouts — decides which way the 3D flip turns. */
-const VIEW_ORDER: ViewMode[] = ["editorial", "chronicle", "matrix", "spotlight", "ledger"];
+const VIEW_ORDER: ViewMode[] = [
+  "editorial",
+  "chronicle",
+  "matrix",
+  "spotlight",
+  "ledger",
+  "meridian",
+  "atelier",
+];
 
 /** Which element carries the "you are editing this" highlight in each view. */
 const ACTIVE_SELECTOR = '[data-active="true"]';
@@ -208,6 +218,7 @@ export function ResumeSheet({
     minHeight: paper.height,
     "--sheet-pad-y": "0px",
     ...designCssVars(design),
+    ...sectionColorCssVars(design),
     // A custom accent is applied as inline variables so it wins over the named accent classes.
     ...(design.accent === "custom" ? accentCssVars(design.customAccent, design.theme) : null),
   } as CSSProperties;
@@ -221,6 +232,7 @@ export function ResumeSheet({
         `density-${design.density}`,
         `font-${design.fontFamily}`,
         `sheet-view-${design.template}`,
+        design.sectionTint && "has-sec-tint",
       )}
       style={sheetStyle}
       role="region"
@@ -277,6 +289,22 @@ export function ResumeSheet({
             ) : null}
             {design.template === "ledger" ? (
               <LedgerView
+                data={data}
+                showMetrics={design.showMetrics}
+                photoShape={design.photoShape}
+                photoSize={design.photoSize}
+              />
+            ) : null}
+            {design.template === "meridian" ? (
+              <MeridianView
+                data={data}
+                showMetrics={design.showMetrics}
+                photoShape={design.photoShape}
+                photoSize={design.photoSize}
+              />
+            ) : null}
+            {design.template === "atelier" ? (
+              <AtelierView
                 data={data}
                 showMetrics={design.showMetrics}
                 photoShape={design.photoShape}

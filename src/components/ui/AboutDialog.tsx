@@ -10,7 +10,9 @@ export const PROJECT_REPO_URL = "https://github.com/artemiz007/AETHER-CV";
 export const DEVELOPER_EMAIL = "gokulnandan007@gmail.com";
 
 const FEATURES = [
-  "Five animated resume layouts: Executive Editorial, Chronicle Timeline, Impact Matrix, Spotlight Sidebar, and Classic Ledger",
+  "Seven animated resume layouts: Executive Editorial, Chronicle Timeline, Impact Matrix, Spotlight Sidebar, Classic Ledger, Meridian Band, and Atelier Minimal",
+  "Section colour controls: match the accent, pick a separate colour for section titles, or use ink, with an optional tinted headings band",
+  "Rearrange sections by dragging a section header in the Content tab, or with the up and down buttons",
   "Profile photo with a built-in cropper: drag to pan, zoom, rotate 90°, and choose circle, rounded, or square framing",
   "Typography controls: six typefaces, text size, line spacing, and independent size for every section, with px read-outs",
   "Five paper themes, six accents, three density presets, and A4 or US Letter stock",

@@ -1,12 +1,14 @@
 "use client";
 
 import type { CSSProperties } from "react";
-import { PAPER_OPTIONS, accentCssVars, designCssVars } from "@/lib/design";
+import { PAPER_OPTIONS, accentCssVars, designCssVars, sectionColorCssVars } from "@/lib/design";
 import type { DesignSettings, ResumeData } from "@/types/resume";
+import { AtelierView } from "./views/AtelierView";
 import { ChronicleView } from "./views/ChronicleView";
 import { ExecutiveView } from "./views/ExecutiveView";
 import { LedgerView } from "./views/LedgerView";
 import { MatrixView } from "./views/MatrixView";
+import { MeridianView } from "./views/MeridianView";
 import { SpotlightView } from "./views/SpotlightView";
 
 /**
@@ -34,6 +36,7 @@ export function PrintResume({
   const view = current ? design.template : "editorial";
   const sheetStyle = {
     ...designCssVars(design),
+    ...sectionColorCssVars(design),
     ...(design.accent === "custom" ? accentCssVars(design.customAccent, theme) : null),
   } as CSSProperties;
 
@@ -53,7 +56,7 @@ export function PrintResume({
     <div className="print-document" aria-hidden="true">
       <style media="print">{`@page { size: ${paper.cssSize}; margin: ${paper.margin}; }\n${breakRules.join("\n")}`}</style>
       <article
-        className={`resume-sheet print-resume theme-${theme} accent-${design.accent} density-${design.density} font-${design.fontFamily} sheet-view-${view}`}
+        className={`resume-sheet print-resume theme-${theme} accent-${design.accent} density-${design.density} font-${design.fontFamily} sheet-view-${view}${design.sectionTint ? " has-sec-tint" : ""}`}
         style={sheetStyle}
       >
         <div className="resume-sheet-content">
@@ -86,6 +89,22 @@ export function PrintResume({
           ) : null}
           {view === "ledger" ? (
             <LedgerView
+              data={data}
+              showMetrics={design.showMetrics}
+              photoShape={design.photoShape}
+              photoSize={design.photoSize}
+            />
+          ) : null}
+          {view === "meridian" ? (
+            <MeridianView
+              data={data}
+              showMetrics={design.showMetrics}
+              photoShape={design.photoShape}
+              photoSize={design.photoSize}
+            />
+          ) : null}
+          {view === "atelier" ? (
+            <AtelierView
               data={data}
               showMetrics={design.showMetrics}
               photoShape={design.photoShape}

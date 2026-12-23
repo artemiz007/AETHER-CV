@@ -8,3 +8,6 @@ next-env.d.ts
 # Freecode workspace internals
 .freecode/
 .freecode-source-ready
+
+# Playwright MCP scratch output
+.playwright-mcp/
