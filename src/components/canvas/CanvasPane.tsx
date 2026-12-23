@@ -22,6 +22,7 @@ import {
   formatPx,
 } from "@/lib/design";
 import {
+  MIN_READABLE_BODY_PX,
   findOnePageFit,
   findPrintDocument,
   inspectPrintSheet,
@@ -134,8 +135,9 @@ export function CanvasPane({
     [showFitNote],
   );
 
-  // One-page fit: find the largest plan inside TYPOGRAPHY_LIMITS, apply it,
-  // then verify the live sheet. If the result spills or breaks, restore the old settings.
+  // One-page fit: find the best readable plan, apply it, then verify the live
+  // sheet. If no readable plan fits one page, apply the tightest readable plan
+  // and say so. If the result breaks the layout, restore the old settings.
   const fitToOnePage = useCallback(() => {
     setManualOpen(false);
     setActiveFit(1);
@@ -153,7 +155,7 @@ export function CanvasPane({
     if (fitBusyRef.current) return;
     const visible = orderedVisibleSections(state.data, { showMetrics: current.showMetrics });
     const plan = findOnePageFit(sheet, printRoot, current, current.paperSize, visible);
-    if (!plan) {
+    if (!plan || plan.minBodyPx < MIN_READABLE_BODY_PX - 0.05) {
       showFitNote("Could not fit 1 page. Use Manual fit to adjust.", true);
       return;
     }
@@ -166,7 +168,7 @@ export function CanvasPane({
     fitBusyRef.current = true;
     fitMorphAtRef.current = performance.now();
     setDesign({ density: plan.density, textScale: plan.textScale, lineSpacing: plan.lineSpacing });
-    showFitNote("Fitting to one page…", true);
+    showFitNote(plan.fits ? "Fitting to one page…" : "Compressing to the smallest readable size…", true);
 
     if (fitCheckTimerRef.current !== null) window.clearTimeout(fitCheckTimerRef.current);
     fitCheckTimerRef.current = window.setTimeout(() => {
@@ -192,7 +194,24 @@ export function CanvasPane({
         const label =
           DENSITY_OPTIONS.find((option) => option.id === plan.density)?.label ?? plan.density;
         const densityNote = plan.density !== previous.density ? `${label} density. ` : "";
-        showFitNote(`Fitted to 1 page. ${densityNote}Text: ${formatPx(plan.minBodyPx)}.`);
+        if (plan.fits) {
+          showFitNote(`Fitted to 1 page. ${densityNote}Text: ${formatPx(plan.minBodyPx)}.`);
+        } else {
+          showFitNote(
+            `Could not fit 1 page. Compressed to the smallest readable size (${formatPx(plan.minBodyPx)}).`,
+            true,
+          );
+        }
+      } else if (!plan.fits && result && !result.broken && !printResult.broken) {
+        // The CV still spills past one page, but the layout is intact and readable:
+        // keep the tighter settings so the visitor gets the most compact readable CV.
+        const label =
+          DENSITY_OPTIONS.find((option) => option.id === plan.density)?.label ?? plan.density;
+        const densityNote = plan.density !== previous.density ? `${label} density. ` : "";
+        showFitNote(
+          `Could not fit 1 page. ${densityNote}Smallest readable text: ${formatPx(plan.minBodyPx)}.`,
+          true,
+        );
       } else {
         setDesign(previous);
         showFitNote("Could not fit 1 page. The CV was not changed.", true);
