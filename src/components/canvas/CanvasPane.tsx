@@ -77,8 +77,10 @@ export function CanvasPane({
   const paper = PAPER_OPTIONS[design.paperSize];
   const stageRef = useRef<HTMLDivElement>(null);
   const sheetHostRef = useRef<HTMLDivElement>(null);
-  const fittedOnceRef = useRef(false);
   const previousPaperRef = useRef(design.paperSize);
+  // True while the sheet follows the pane width (auto fit). A manual zoom turns it off;
+  // the Fit button, a breakpoint crossing or a paper change turns it back on.
+  const fitFollowRef = useRef(true);
 
   const [viewportWidth, setViewportWidth] = useState(0);
   const [zoom, setZoom] = useState(1);
@@ -320,18 +322,21 @@ export function CanvasPane({
     const isMobile = window.matchMedia("(max-width: 1023px)").matches;
     const crossed = wasMobileRef.current !== null && wasMobileRef.current !== isMobile;
     wasMobileRef.current = isMobile;
-    if (fittedOnceRef.current && !crossed) return;
-    fittedOnceRef.current = true;
-    setZoom(fitZoom);
+    if (crossed) fitFollowRef.current = true;
+    // Auto fit follows the pane width: resizing the editor/preview split re-fits the sheet
+    // (never wider than the pane) unless the visitor picked a manual zoom.
+    if (fitFollowRef.current) setZoom(fitZoom);
   }, [fitZoom, viewportWidth]);
 
   useEffect(() => {
     if (previousPaperRef.current === design.paperSize) return;
     previousPaperRef.current = design.paperSize;
+    fitFollowRef.current = true;
     setZoom(fitZoom);
   }, [design.paperSize, fitZoom]);
 
   const changeZoom = (value: number) => {
+    fitFollowRef.current = false;
     setZoom(clamp(Math.round(value * 100) / 100, MIN_ZOOM, MAX_ZOOM));
   };
 
@@ -476,7 +481,10 @@ export function CanvasPane({
             <motion.button
               type="button"
               className={cn("zoom-fit-btn", Math.abs(zoom - fitZoom) < 0.005 && "is-fit")}
-              onClick={() => setZoom(fitZoom)}
+              onClick={() => {
+                fitFollowRef.current = true;
+                setZoom(fitZoom);
+              }}
               aria-label={`Fit sheet to pane width (${fitPercent} percent)`}
               title={`Fit to pane width (${fitPercent}%)`}
               whileHover={LIFT}
