@@ -592,6 +592,17 @@ html.is-pane-resizing .canvas-stage {
   pointer-events: none;
 }
 
+/* While the split moves (drag or keyboard tween), skip the sheet's zoom and
+   typography transitions so the preview follows the handle directly. */
+html.is-pane-resizing .sheet-scale,
+html.is-pane-resizing .sheet-transform,
+html.is-pane-resizing .sheet-transform .resume-sheet,
+html.is-pane-tweening .sheet-scale,
+html.is-pane-tweening .sheet-transform,
+html.is-pane-tweening .sheet-transform .resume-sheet {
+  transition: none;
+}
+
 @media (max-width: 1023px) {
   .pane-resizer { display: none; }
 }

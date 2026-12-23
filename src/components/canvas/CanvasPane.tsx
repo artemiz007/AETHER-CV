@@ -268,11 +268,35 @@ export function CanvasPane({
   useEffect(() => {
     const stage = stageRef.current;
     if (!stage) return;
-    const updateWidth = () => setViewportWidth(stage.clientWidth);
+    let settleTimer: number | null = null;
+    const updateWidth = () => {
+      // While the editor/preview split is moving, wait until it settles: the zoom
+      // stays the same during a resize, so there is no need to re-render the sheet
+      // every frame just to update the fit read-out.
+      const root = document.documentElement;
+      if (root.classList.contains("is-pane-resizing") || root.classList.contains("is-pane-tweening")) {
+        if (settleTimer !== null) window.clearTimeout(settleTimer);
+        settleTimer = window.setTimeout(() => {
+          settleTimer = null;
+          updateWidth();
+        }, 90);
+        return;
+      }
+      if (settleTimer !== null) {
+        window.clearTimeout(settleTimer);
+        settleTimer = null;
+      }
+      setViewportWidth(stage.clientWidth);
+    };
     updateWidth();
     const observer = new ResizeObserver(updateWidth);
     observer.observe(stage);
-    return () => observer.disconnect();
+    window.addEventListener("aether-pane-resize-end", updateWidth);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("aether-pane-resize-end", updateWidth);
+      if (settleTimer !== null) window.clearTimeout(settleTimer);
+    };
   }, []);
 
   const fitZoom = useMemo(() => {

@@ -282,10 +282,6 @@ function Workspace() {
     [editorSide, notify, reduceMotion, editorPanes, canvasPanes],
   );
 
-  const handleEditorWidthChange = useCallback((width: number) => {
-    setEditorWidth(width);
-  }, []);
-
   const handleEditorWidthCommit = useCallback((width: number) => {
     setEditorWidth(width);
     writeEditorWidth(width);
@@ -820,7 +816,6 @@ function Workspace() {
             <PaneResizer
               side={editorSide}
               width={editorWidth}
-              onChange={handleEditorWidthChange}
               onCommit={handleEditorWidthCommit}
               onReset={handleEditorWidthReset}
             />
