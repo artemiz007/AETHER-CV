@@ -1,8 +1,5 @@
-import { DENSITY_BASE, PAPER_OPTIONS, SAFE_FIT_LIMITS, TYPOGRAPHY_LIMITS, sectionScale } from "./design";
+import { DENSITY_BASE, PAPER_OPTIONS, TYPOGRAPHY_LIMITS, sectionScale } from "./design";
 import type { Density, DesignSettings, PaperSize, SectionId } from "@/types/resume";
-
-/** Smallest body text the one-page fit accepts (layout px; about 8pt on A4). */
-export const MIN_READABLE_BODY_PX = 10.5;
 
 /** Layout tolerance while measuring the sheet (px). */
 const FIT_TOLERANCE_PX = 1;
@@ -177,16 +174,18 @@ export function inspectPrintSheet(
 }
 
 /**
- * Finds the best readable one-page design for the live sheet, without keeping
- * any change: the sheet and the print document are restored before this
- * function returns.
+ * Finds the largest one-page design for the live sheet, without keeping any
+ * change: the sheet and the print document are restored before this function
+ * returns. It uses the full manual-fit range (TYPOGRAPHY_LIMITS) so the CV
+ * reaches one page when that is possible.
  *
  * Rules:
- * - Body text stays at or above MIN_READABLE_BODY_PX in every visible section.
+ * - Text size stays inside TYPOGRAPHY_LIMITS (0.50–1.40) and line spacing
+ *   inside 0.60–1.60.
  * - Text never gets bigger than it is now and line spacing never gets looser.
  * - The plan must fit one page both on screen and in print (the printed page
  *   is narrower and shorter than the screen sheet, so print decides most fits).
- * - If even the tightest readable settings spill or break, this returns null.
+ * - If even the tightest allowed settings spill or break, this returns null.
  * - A tighter density is used only when the current density cannot fit.
  */
 export function findOnePageFit(
@@ -214,10 +213,10 @@ export function findOnePageFit(
   const minSection = smallestSectionScale(design, visibleSections);
   const currentBase = DENSITY_BASE[design.density]?.basePx ?? DENSITY_BASE.comfortable.basePx;
   const currentBody = currentBase * design.textScale;
-  // The automatic one-page fit never goes past the safe readable window.
-  const minLine: number = SAFE_FIT_LIMITS.lineSpacing.min;
+  // Use the full manual-fit range so one page is reached when possible.
+  const minLine: number = TYPOGRAPHY_LIMITS.lineSpacing.min;
   const maxLine: number = Math.min(
-    SAFE_FIT_LIMITS.lineSpacing.max,
+    TYPOGRAPHY_LIMITS.lineSpacing.max,
     Math.max(minLine, design.lineSpacing),
   );
 
@@ -245,20 +244,17 @@ export function findOnePageFit(
     for (let index = 0; index <= startIndex; index += 1) {
       const density = DENSITY_TIGHTNESS[index];
       const base = DENSITY_BASE[density].basePx;
-      const minReadable = MIN_READABLE_BODY_PX / (base * minSection);
-      const minStep = Math.ceil(
-        (Math.max(SAFE_FIT_LIMITS.textScale.min, minReadable) - 1e-9) / TEXT_STEP,
-      );
+      const minStep = Math.ceil((TYPOGRAPHY_LIMITS.textScale.min - 1e-9) / TEXT_STEP);
       const maxStep = Math.floor(
-        (Math.min(SAFE_FIT_LIMITS.textScale.max, design.textScale, currentBody / base) + 1e-9) /
+        (Math.min(TYPOGRAPHY_LIMITS.textScale.max, design.textScale, currentBody / base) + 1e-9) /
           TEXT_STEP,
       );
       if (minStep > maxStep) continue;
 
-      // If the smallest readable setting spills or breaks, this density cannot work.
+      // If the tightest allowed setting spills or breaks, this density cannot work.
       if (!trial(density, round2(minStep * TEXT_STEP), minLine)) continue;
 
-      // Largest text size that fits at the tightest readable leading.
+      // Largest text size that fits at the tightest allowed leading.
       let lo = minStep;
       let hi = maxStep;
       let bestStep = minStep;

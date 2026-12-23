@@ -22,7 +22,6 @@ import {
   formatPx,
 } from "@/lib/design";
 import {
-  MIN_READABLE_BODY_PX,
   findOnePageFit,
   findPrintDocument,
   inspectPrintSheet,
@@ -135,8 +134,8 @@ export function CanvasPane({
     [showFitNote],
   );
 
-  // Safe one-page fit: find the best readable plan, apply it, then verify the
-  // live sheet. If the result spills or breaks, restore the old settings.
+  // One-page fit: find the largest plan inside TYPOGRAPHY_LIMITS, apply it,
+  // then verify the live sheet. If the result spills or breaks, restore the old settings.
   const fitToOnePage = useCallback(() => {
     setManualOpen(false);
     setActiveFit(1);
@@ -154,8 +153,8 @@ export function CanvasPane({
     if (fitBusyRef.current) return;
     const visible = orderedVisibleSections(state.data, { showMetrics: current.showMetrics });
     const plan = findOnePageFit(sheet, printRoot, current, current.paperSize, visible);
-    if (!plan || plan.minBodyPx < MIN_READABLE_BODY_PX - 0.05) {
-      showFitNote("Cannot fit 1 page at readable sizes — use Manual to go smaller.", true);
+    if (!plan) {
+      showFitNote("Could not fit 1 page. Use Manual fit to adjust.", true);
       return;
     }
 
@@ -196,7 +195,7 @@ export function CanvasPane({
         showFitNote(`Fitted to 1 page. ${densityNote}Text: ${formatPx(plan.minBodyPx)}.`);
       } else {
         setDesign(previous);
-        showFitNote("Could not fit 1 page safely. The CV was not changed.", true);
+        showFitNote("Could not fit 1 page. The CV was not changed.", true);
       }
     }, morphSettleMs());
   }, [setDesign, showFitNote]);
