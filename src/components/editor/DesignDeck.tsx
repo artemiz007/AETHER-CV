@@ -972,21 +972,8 @@ export function DesignDeck() {
         </div>
         <p className="group-hint">
           ATS Editorial prints the crisp single-column layout on white paper. Current layout prints the view and paper
-          theme shown on screen.
+          theme shown on screen. Every printed page has a small Aether mark and name in the bottom right corner.
         </p>
-        <div className="toggle-row toggle-row-compact">
-          <div>
-            <span className="toggle-title" id="print-footer-label">
-              Page footer
-            </span>
-            <span className="toggle-hint">Name on the left, “Page X of Y” on the right of every printed page</span>
-          </div>
-          <Switch
-            checked={design.printFooter}
-            onChange={(checked) => setDesign({ printFooter: checked })}
-            label="Print the name and page number in the page footer"
-          />
-        </div>
       </div>
 
       <div className="deck-block">

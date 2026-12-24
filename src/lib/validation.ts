@@ -483,7 +483,7 @@ function parseDesign(raw: unknown): DesignSettings {
     key: keyof DesignSettings,
     allowed: readonly T[],
   ): T => (r[key] === undefined ? (DEFAULT_DESIGN[key] as T) : oneOf<T>(r[key], allowed, `design.${key}`));
-  const pickBoolean = (key: "showGuides" | "showMetrics" | "sectionTint" | "printFooter"): boolean => {
+  const pickBoolean = (key: "showGuides" | "showMetrics" | "sectionTint"): boolean => {
     const value = r[key];
     if (value === undefined) return DEFAULT_DESIGN[key];
     if (typeof value !== "boolean") {
@@ -515,7 +515,6 @@ function parseDesign(raw: unknown): DesignSettings {
     printLayout: parsePrintLayout(r.printLayout),
     breakBefore: parseSectionList(r.breakBefore, "breakBefore"),
     keepTogether: parseSectionList(r.keepTogether, "keepTogether"),
-    printFooter: pickBoolean("printFooter"),
   };
 }
 

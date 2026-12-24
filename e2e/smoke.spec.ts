@@ -125,30 +125,25 @@ test("style presets, new typefaces, undo/redo, section keys and JD keyword chips
   expect(errors).toEqual([]);
 });
 
-test("print footer setting writes @page margin boxes for the printed CV", async ({ page }) => {
+test("printed CV has only the Aether mark and name in the bottom right margin", async ({ page }) => {
   const errors = collectErrors(page);
   await openStudio(page);
 
+  // Always on: the page margin boxes replace the browser's URL / timestamp header and footer.
+  const style = await page.locator(".print-document style").evaluate((el) => el.textContent || "");
+  expect(style).toContain("@page");
+  expect(style).toContain('@top-left { content: ""; }');
+  expect(style).toContain('@top-right { content: ""; }');
+  expect(style).toContain('@bottom-left { content: ""; }');
+  expect(style).toContain("@bottom-right");
+  expect(style).toContain("data:image/svg+xml");
+  expect(style).toContain('"  AETHER // CV"');
+  expect(style).not.toContain("counter(page)");
+  expect(style).not.toContain("Maya Chen");
+
+  // No page-footer switch remains in the Style tab.
   await page.locator("#editor-tab-style").click();
-  const printSheet = page.locator(".print-document .resume-sheet");
-  const styleBefore = await page.locator(".print-document style").evaluate((el) => el.textContent || "");
-  expect(styleBefore).toContain("@page");
-  expect(styleBefore).not.toContain("@bottom-left");
-
-  await page.getByRole("switch", { name: "Print the name and page number in the page footer" }).click();
-  const styleAfter = await page.locator(".print-document style").evaluate((el) => el.textContent || "");
-  expect(styleAfter).toContain("@bottom-left");
-  expect(styleAfter).toContain("@bottom-right");
-  expect(styleAfter).toContain('content: "Maya Chen"');
-  expect(styleAfter).toContain('counter(page) " of " counter(pages)');
-
-  // The setting survives reload (stored in the design snapshot).
-  await page.reload();
-  await expect(page.locator(".app-shell")).toBeVisible();
-  const persisted = await page.evaluate(
-    () => JSON.parse(window.localStorage.getItem("aether-cv-v1") || "{}").state.design.printFooter,
-  );
-  expect(persisted).toBe(true);
+  await expect(page.getByRole("switch", { name: /page footer/i })).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 

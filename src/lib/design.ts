@@ -398,7 +398,6 @@ export const DEFAULT_DESIGN: DesignSettings = {
   printLayout: "editorial",
   breakBefore: [],
   keepTogether: [],
-  printFooter: false,
 };
 
 /** One-click colour + type pairings shown in the Style tab. */

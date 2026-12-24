@@ -168,8 +168,6 @@ export interface DesignSettings {
   breakBefore: SectionId[];
   /** Sections that stay on one printed page (kept together). */
   keepTogether: SectionId[];
-  /** Print a footer on every page: the name on the left, "Page X of Y" on the right. */
-  printFooter: boolean;
 }
 
 /** Print output layout. */
