@@ -3,6 +3,7 @@
 import type { CSSProperties } from "react";
 import { PAPER_OPTIONS, accentCssVars, designCssVars, sectionColorCssVars } from "@/lib/design";
 import type { DesignSettings, ResumeData } from "@/types/resume";
+import { BRAND_FOOT_SVG } from "./BrandFoot";
 import { AtelierView } from "./views/AtelierView";
 import { ChronicleView } from "./views/ChronicleView";
 import { ExecutiveView } from "./views/ExecutiveView";
@@ -12,15 +13,7 @@ import { MeridianView } from "./views/MeridianView";
 import { SpotlightView } from "./views/SpotlightView";
 
 /** Print-size Aether mark (ink-safe colours), inlined so the @page footer needs no request. */
-const PRINT_MARK_SVG =
-  '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 32 32" fill="none">' +
-  '<defs><linearGradient id="g" x1="4" y1="28" x2="28" y2="4" gradientUnits="userSpaceOnUse">' +
-  '<stop stop-color="#6366F1"/><stop offset="1" stop-color="#38BDF8"/></linearGradient></defs>' +
-  '<path d="M7.5 24.5 16 7l8.5 17.5" stroke="url(#g)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>' +
-  '<path d="M11.3 19.2h9.4" stroke="#6366F1" stroke-width="2" stroke-linecap="round"/>' +
-  '<circle cx="16" cy="7" r="2.1" fill="#38BDF8"/>' +
-  "</svg>";
-const PRINT_MARK_URL = `url("data:image/svg+xml,${encodeURIComponent(PRINT_MARK_SVG)}")`;
+const PRINT_MARK_URL = `url("data:image/svg+xml,${encodeURIComponent(BRAND_FOOT_SVG)}")`;
 
 /**
  * Print-only document.

@@ -7,6 +7,7 @@ import { PAPER_OPTIONS, VIEW_OPTIONS, accentCssVars, designCssVars, sectionColor
 import { DURATIONS, EASINGS, TILT } from "@/lib/motion/motion-tokens";
 import { cn } from "@/lib/utils";
 import type { DesignSettings, ResumeData, SectionId, ViewMode } from "@/types/resume";
+import { BrandFoot } from "./BrandFoot";
 import { AtelierView } from "./views/AtelierView";
 import { ChronicleView } from "./views/ChronicleView";
 import { ExecutiveView } from "./views/ExecutiveView";
@@ -314,6 +315,9 @@ export function ResumeSheet({
           </motion.div>
         </AnimatePresence>
       </div>
+
+      {/* Same mark and name as the printed CV's bottom-right @page footer. */}
+      <BrandFoot />
 
       {design.showGuides
         ? guideTops.map((top, index) => {

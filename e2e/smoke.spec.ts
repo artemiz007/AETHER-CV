@@ -141,6 +141,12 @@ test("printed CV has only the Aether mark and name in the bottom right margin", 
   expect(style).not.toContain("counter(page)");
   expect(style).not.toContain("Maya Chen");
 
+  // The on-screen preview sheet shows the same mark and name in the bottom right corner.
+  const previewFoot = page.locator(".resume-sheet:not(.print-resume) .rv-brand-foot");
+  await expect(previewFoot).toHaveCount(1);
+  await expect(previewFoot).toHaveText("AETHER // CV");
+  await expect(previewFoot.locator("svg.rv-brand-mark")).toHaveCount(1);
+
   // No page-footer switch remains in the Style tab.
   await page.locator("#editor-tab-style").click();
   await expect(page.getByRole("switch", { name: /page footer/i })).toHaveCount(0);
