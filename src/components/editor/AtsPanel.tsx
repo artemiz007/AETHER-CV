@@ -1,11 +1,28 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import { motion } from "framer-motion";
 import { ArrowUpDown, Check, Eye, EyeOff, Minus, ShieldCheck, Sparkles } from "lucide-react";
 import { JobLinkImport } from "@/components/editor/JobLinkImport";
 import { TiltCard3D } from "@/components/motion/TiltCard3D";
 import { SAMPLE_JOB_DESCRIPTION } from "@/lib/sampleResume";
+import { AiError } from "@/lib/aiClient";
+import {
+  aiAtsCategories,
+  aiAtsIssues,
+  atsSignature,
+  bandForAtsScore,
+  getAiAtsReviewSnapshot,
+  getServerAiAtsReviewSnapshot,
+  runAiAtsReview,
+  subscribeAiAtsReview,
+} from "@/lib/aiAts";
+import {
+  getAiSettingsSnapshot,
+  getServerAiSettingsSnapshot,
+  isAiConfigured,
+  subscribeAiSettings,
+} from "@/lib/aiSettings";
 import { buildPerfectChecks, perfectProgress } from "@/lib/cvChecklist";
 import { TEXT_LIMITS } from "@/lib/design";
 import { DURATIONS, EASINGS, TILT } from "@/lib/motion/motion-tokens";
@@ -52,6 +69,47 @@ export function AtsPanel({
   const setExperienceHidden = useResumeStore((state) => state.setExperienceHidden);
   const [showAllIssues, setShowAllIssues] = useState(false);
   const tailor = useMemo(() => buildTailorPlan(data, targetJD), [data, targetJD]);
+
+  /* Optional AI review: when the visitor saved an API key, their model checks ATS
+     friendliness, scores the CV, and writes the fixes. The local analyzer stays in
+     charge until a review matches the current resume, target job, and model. */
+  const aiSettings = useSyncExternalStore(subscribeAiSettings, getAiSettingsSnapshot, getServerAiSettingsSnapshot);
+  const aiReady = isAiConfigured(aiSettings);
+  const aiReview = useSyncExternalStore(subscribeAiAtsReview, getAiAtsReviewSnapshot, getServerAiAtsReviewSnapshot);
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiError, setAiError] = useState<string | null>(null);
+  const aiSignature = useMemo(
+    () => atsSignature(data, design, targetJD, aiSettings),
+    [data, design, targetJD, aiSettings],
+  );
+  const aiCurrent = aiReady && aiReview !== null && aiReview.signature === aiSignature;
+  const activeReport = useMemo(() => {
+    if (!aiCurrent || !aiReview) return report;
+    return {
+      ...report,
+      overall: aiReview.overall,
+      band: bandForAtsScore(aiReview.overall),
+      categories: aiAtsCategories(aiReview, report.categories),
+      issues: aiAtsIssues(aiReview),
+    };
+  }, [aiCurrent, aiReview, report]);
+
+  const handleAiReview = async () => {
+    setAiBusy(true);
+    setAiError(null);
+    try {
+      await runAiAtsReview(data, design, targetJD, aiSettings);
+      onNotify("AI ATS review ready. The score and fixes now come from your model.", "success");
+    } catch (error) {
+      setAiError(
+        error instanceof AiError
+          ? error.message
+          : "The AI review failed. Try again, or check Tools → AI settings.",
+      );
+    } finally {
+      setAiBusy(false);
+    }
+  };
 
   const handleSortRoles = () => {
     setExperienceList(sortExperienceByMatch(data.experience, tailor));
@@ -114,7 +172,7 @@ export function AtsPanel({
 
   const issueActionLabel = (issue: AnalyzerIssue): string | null => {
     if (issue.fix) return issue.fix.kind === "add-skill" ? "Add skill" : "Fix verb";
-    if (issue.target) return "Fix";
+    if (issue.target) return issue.source === "ai" ? "Open" : "Fix";
     return null;
   };
 
@@ -122,20 +180,69 @@ export function AtsPanel({
   const perfect = perfectProgress(perfectChecks);
 
   const visibleIssues = showAllIssues
-    ? report.issues
-    : report.issues.slice(0, VISIBLE_ISSUES);
-  const hiddenIssueCount = report.issues.length - visibleIssues.length;
-  const dashOffset = RING_CIRCUMFERENCE * (1 - report.overall / 100);
+    ? activeReport.issues
+    : activeReport.issues.slice(0, VISIBLE_ISSUES);
+  const hiddenIssueCount = activeReport.issues.length - visibleIssues.length;
+  const dashOffset = RING_CIRCUMFERENCE * (1 - activeReport.overall / 100);
   const jdWords = countWords(targetJD);
 
   const [highCount, mediumCount, lowCount] = [
-    report.issues.filter((issue) => issue.severity === "high").length,
-    report.issues.filter((issue) => issue.severity === "medium").length,
-    report.issues.filter((issue) => issue.severity === "low").length,
+    activeReport.issues.filter((issue) => issue.severity === "high").length,
+    activeReport.issues.filter((issue) => issue.severity === "medium").length,
+    activeReport.issues.filter((issue) => issue.severity === "low").length,
   ];
+  const aiStale = aiReady && aiReview !== null && !aiCurrent;
 
   return (
     <div className="ats-panel">
+      <section className="ats-card ats-ai-card" aria-labelledby="ats-ai-title">
+        <div className="ats-card-head">
+          <h3 className="ats-card-title" id="ats-ai-title">
+            AI ATS review
+          </h3>
+          <span className="ats-card-meta">
+            {!aiReady ? "No key set" : aiBusy ? "Checking…" : aiCurrent ? `AI score ${activeReport.overall}/100` : "Ready"}
+          </span>
+        </div>
+        {!aiReady ? (
+          <p className="empty-note">
+            Add your own API key in Tools → AI settings to let your chosen model check ATS
+            friendliness, score this CV, and write the fixes. Until then, the score and fixes below
+            come from the local rules and nothing leaves this browser.
+          </p>
+        ) : (
+          <>
+            <p className="ats-card-copy">
+              {aiCurrent && aiReview
+                ? `Scored by ${aiReview.model}. The score, breakdown, and priority fixes below come from your model. Check every suggestion before you apply it.`
+                : "Your model reads the CV and the target job description, then scores ATS friendliness and writes concrete fixes. The text goes straight to your provider with your key; nothing passes through AETHER."}
+            </p>
+            <div className="tool-actions">
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={handleAiReview}
+                disabled={aiBusy}
+              >
+                <Sparkles size={13} aria-hidden="true" />
+                {aiBusy ? "Reviewing…" : aiCurrent ? "Review again" : "Review with AI"}
+              </button>
+              {aiStale && !aiBusy && aiReview ? (
+                <span className="ai-review-stale" role="status">
+                  The CV, target job, or model changed after the last AI review ({aiReview.overall}/100 with{" "}
+                  {aiReview.model}). Run it again for a fresh score; the local score shows below until then.
+                </span>
+              ) : null}
+            </div>
+            {aiError ? (
+              <p className="ats-ai-error" role="alert">
+                {aiError}
+              </p>
+            ) : null}
+          </>
+        )}
+      </section>
+
       <TiltCard3D className="tilt-card-score" glare maxTilt={TILT.heroTiltDeg}>
       <section className="ats-card score-card" aria-labelledby="ats-score-title">
         <div className="score-main">
@@ -144,7 +251,7 @@ export function AtsPanel({
               className="score-ring"
               viewBox="0 0 88 88"
               role="img"
-              aria-label={`ATS readiness ${report.overall} out of 100, band ${report.band}`}
+              aria-label={`ATS readiness ${activeReport.overall} out of 100, band ${activeReport.band}${aiCurrent ? `, scored by ${aiReview?.model}` : ", local score"}`}
             >
               <defs>
                 <linearGradient id="ats-score-gradient" x1="10" y1="78" x2="78" y2="10" gradientUnits="userSpaceOnUse">
@@ -177,7 +284,7 @@ export function AtsPanel({
             </svg>
             <div className="score-center">
               <span className="score-number" aria-hidden="true">
-                {report.overall}
+                {activeReport.overall}
               </span>
               <span className="score-denom" aria-hidden="true">
                 /100
@@ -186,29 +293,35 @@ export function AtsPanel({
           </div>
           <div className="score-copy">
             <span className="ats-eyebrow" id="ats-score-title">
-              ATS readiness
+              {aiCurrent ? "ATS readiness · AI review" : "ATS readiness · local check"}
             </span>
-            <span className={`score-band band-${report.band.toLowerCase()}`}>{report.band}</span>
-            <p className="score-note">{BAND_COPY[report.band]}</p>
+            <span className={`score-band band-${activeReport.band.toLowerCase()}`}>{activeReport.band}</span>
+            <p className="score-note">{aiCurrent && aiReview?.summary ? aiReview.summary : BAND_COPY[activeReport.band]}</p>
           </div>
         </div>
         <div className="score-foot">
           <Sparkles size={13} aria-hidden="true" />
-          <span>Weighted from impact, verbs, contact, keywords, and clarity.</span>
+          <span>
+            {aiCurrent && aiReview
+              ? `Scored by ${aiReview.model} with your API key. Check every point before you apply it.`
+              : "Weighted from impact, verbs, contact, keywords, and clarity."}
+          </span>
         </div>
       </section>
       </TiltCard3D>
 
-      <section className="ats-card readability-card" aria-label="Readability index">
-        <div className="readability-score">
-          <span className="readability-number">{report.readability}</span>
-          <span className="readability-band">{report.readabilityBand}</span>
-        </div>
-        <div className="readability-copy">
-          <h3 className="ats-card-title">ATS readability index</h3>
-          <p className="ats-card-copy">{report.readabilityNote}</p>
-        </div>
-      </section>
+      {aiCurrent ? null : (
+        <section className="ats-card readability-card" aria-label="Readability index">
+          <div className="readability-score">
+            <span className="readability-number">{report.readability}</span>
+            <span className="readability-band">{report.readabilityBand}</span>
+          </div>
+          <div className="readability-copy">
+            <h3 className="ats-card-title">ATS readability index</h3>
+            <p className="ats-card-copy">{report.readabilityNote}</p>
+          </div>
+        </section>
+      )}
 
       <section className="ats-card perfect-card" aria-labelledby="perfect-title">
         <div className="ats-card-head">
@@ -253,10 +366,10 @@ export function AtsPanel({
           <h3 className="ats-card-title" id="ats-breakdown-title">
             Score breakdown
           </h3>
-          <span className="ats-card-meta">Live</span>
+          <span className="ats-card-meta">{aiCurrent ? `AI · ${aiReview?.model}` : "Local · Live"}</span>
         </div>
         <ul className="category-list">
-          {report.categories.map((category) => (
+          {activeReport.categories.map((category) => (
             <li key={category.id} className="category-row">
               <div className="category-head">
                 <span className="category-label">{category.label}</span>
@@ -514,13 +627,13 @@ export function AtsPanel({
             Priority fixes
           </h3>
           <span className="ats-card-meta">
-            {report.issues.length === 0
+            {activeReport.issues.length === 0
               ? "All clear"
               : `${highCount} high · ${mediumCount} medium · ${lowCount} low`}
           </span>
         </div>
 
-        {report.issues.length === 0 ? (
+        {activeReport.issues.length === 0 ? (
           <div className="issues-clear">
             <ShieldCheck size={18} aria-hidden="true" />
             <p>No priority fixes found. Every bullet carries a metric and an action verb, and your contact block is complete.</p>
@@ -539,6 +652,7 @@ export function AtsPanel({
                         {issue.category}
                       </span>
                       <p className="issue-message">{issue.message}</p>
+                      {issue.suggestion ? <p className="issue-suggestion">{issue.suggestion}</p> : null}
                     </div>
                     {actionLabel ? (
                       <span className="issue-fix" aria-hidden="true">
@@ -565,7 +679,7 @@ export function AtsPanel({
                 );
               })}
             </ul>
-            {report.issues.length > VISIBLE_ISSUES ? (
+            {activeReport.issues.length > VISIBLE_ISSUES ? (
               <button
                 type="button"
                 className="issues-more"
@@ -582,8 +696,9 @@ export function AtsPanel({
       </section>
 
       <p className="ats-disclaimer">
-        ATS scores are a local coaching heuristic, not a guarantee of how any employer&apos;s
-        software will rank your resume.
+        {aiCurrent
+          ? "This score and these fixes come from the AI model you chose with your own API key. They are coaching notes, not a guarantee of how any employer's software will rank your resume."
+          : "ATS scores are a local coaching heuristic, not a guarantee of how any employer's software will rank your resume."}
       </p>
     </div>
   );

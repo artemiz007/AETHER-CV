@@ -5,8 +5,8 @@
  * in aiService.ts always stays available without a key.
  */
 import { isAiConfigured, type AiSettings } from "./aiSettings";
-import type { BulletSuggestionOption } from "@/types/resume";
-import type { CoverLetterTone, EnhanceRequest, ResumeData } from "@/types/resume";
+import type { AiAtsCategory, AiAtsIssue, AiAtsResult, BulletSuggestionOption } from "@/types/resume";
+import type { CoverLetterTone, EnhanceRequest, ResumeData, SectionId } from "@/types/resume";
 
 export class AiError extends Error {
   constructor(message: string) {
@@ -109,6 +109,21 @@ async function callChat(settings: AiSettings, messages: ChatMessage[], maxTokens
     throw new AiError("The AI provider returned an empty answer. Try again or switch models.");
   }
   return content.trim();
+}
+
+function parseJsonObject(text: string): Record<string, unknown> | null {
+  const fenced = text.replace(/```(?:json)?/gi, "").trim();
+  const start = fenced.indexOf("{");
+  const end = fenced.lastIndexOf("}");
+  if (start < 0 || end <= start) return null;
+  try {
+    const parsed = JSON.parse(fenced.slice(start, end + 1));
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : null;
+  } catch {
+    return null;
+  }
 }
 
 function parseJsonArray(text: string): unknown[] | null {
@@ -242,6 +257,85 @@ export async function aiSuggestSummary(
     900,
   );
   return parseSuggestionOptions(content, current ? [current] : [], 3);
+}
+
+const ATS_CATEGORY_IDS: Array<AiAtsCategory["id"]> = ["metrics", "verbs", "contact", "keywords", "clarity"];
+const ATS_SECTIONS: SectionId[] = ["summary", "metrics", "experience", "projects", "education", "skills"];
+
+function clampScore(value: unknown): number | null {
+  const number = typeof value === "number" ? value : typeof value === "string" ? Number(value) : NaN;
+  if (!Number.isFinite(number)) return null;
+  return Math.max(0, Math.min(100, Math.round(number)));
+}
+
+/**
+ * Asks the visitor's own model to check ATS friendliness, score the resume and
+ * write concrete fixes. `factsJson` is the resume text the caller built.
+ */
+export async function aiReviewAts(
+  factsJson: string,
+  targetJD: string,
+  settings: AiSettings,
+): Promise<AiAtsResult> {
+  const content = await callChat(
+    settings,
+    [
+      {
+        role: "system",
+        content:
+          "You are a strict ATS (applicant tracking system) reviewer and resume coach. Check the resume for ATS friendliness and score it. Judge: keyword match with the target job description, quantified impact, strong past-tense action verbs, complete contact details and links, clear and conventional section headings, plain parseable text (flag tables, columns or graphics-heavy layouts only when the chosen print layout makes them risky), concise bullets, and spelling. Use only the resume and job description given; never invent facts, numbers, tools, employers or degrees. Return ONLY one JSON object with these keys: overall (integer 0-100), summary (one or two short sentences: the verdict and the single most useful improvement), categories (array of exactly five objects with keys id, score, detail; id must be one of metrics, verbs, contact, keywords, clarity; score 0-100; detail is one short sentence of at most 18 words explaining the score), issues (array of 3 to 6 objects, most important first, with keys severity (high, medium or low), category (short label such as Keywords, Metrics, Action verbs, Contact, Clarity or Format), message (what is wrong, specific to this resume, at most 30 words), suggestion (a concrete rewrite or action the candidate can do, at most 35 words; do not invent facts or numbers), section (one of summary, metrics, experience, projects, education, skills, or null)). If no target job description is given, do not penalise missing keywords: say so in the keywords detail and score skills clarity instead.",
+      },
+      {
+        role: "user",
+        content: `RESUME (JSON):\n${factsJson.slice(0, 7000)}\n\nTARGET JOB DESCRIPTION:\n${targetJD.slice(0, 6000) || "(none provided)"}`,
+      },
+    ],
+    1200,
+  );
+  const record = parseJsonObject(content);
+  if (!record) throw new AiError("The model's answer could not be read as an ATS review. Try again.");
+  const overall = clampScore(record.overall);
+  if (overall === null) throw new AiError("The model's review did not include a score. Try again.");
+  const summary =
+    typeof record.summary === "string" && record.summary.trim()
+      ? record.summary.trim().slice(0, 360)
+      : "";
+
+  const categories: AiAtsCategory[] = [];
+  const rawCategories = Array.isArray(record.categories) ? record.categories : [];
+  for (const item of rawCategories) {
+    if (!item || typeof item !== "object") continue;
+    const entry = item as Record<string, unknown>;
+    const id = ATS_CATEGORY_IDS.find((candidate) => candidate === entry.id);
+    const score = clampScore(entry.score);
+    if (!id || score === null) continue;
+    if (categories.some((category) => category.id === id)) continue;
+    const detail = typeof entry.detail === "string" ? entry.detail.trim().slice(0, 180) : "";
+    categories.push({ id, score, detail });
+  }
+  if (categories.length === 0) throw new AiError("The model's review did not include category scores. Try again.");
+
+  const issues: AiAtsIssue[] = [];
+  const rawIssues = Array.isArray(record.issues) ? record.issues : [];
+  for (const item of rawIssues) {
+    if (!item || typeof item !== "object") continue;
+    const entry = item as Record<string, unknown>;
+    const message = typeof entry.message === "string" ? entry.message.trim().slice(0, 320) : "";
+    if (!message) continue;
+    const rawSuggestion = entry.suggestion ?? entry.fix ?? entry.advice;
+    const suggestion =
+      typeof rawSuggestion === "string" && rawSuggestion.trim()
+        ? rawSuggestion.trim().slice(0, 400)
+        : "Adjust this point in your CV.";
+    const severity = entry.severity === "high" || entry.severity === "medium" || entry.severity === "low" ? entry.severity : "medium";
+    const category = typeof entry.category === "string" && entry.category.trim() ? entry.category.trim().slice(0, 40) : "Improve";
+    const section = ATS_SECTIONS.find((candidate) => candidate === entry.section);
+    issues.push({ severity, category, message, suggestion, section });
+    if (issues.length >= 6) break;
+  }
+  if (issues.length === 0) throw new AiError("The model's review did not include any fixes. Try again.");
+
+  return { overall, summary, categories, issues };
 }
 
 /** Asks the visitor's own model for a cover letter draft. */

@@ -125,6 +125,112 @@ test("style presets, new typefaces, undo/redo, section keys and JD keyword chips
   expect(errors).toEqual([]);
 });
 
+const MOCK_AI_ATS_REVIEW = {
+  overall: 41,
+  summary: "Solid proof, but the CV mirrors too few words from the target role.",
+  categories: [
+    { id: "metrics", score: 74, detail: "Most bullets carry a number." },
+    { id: "verbs", score: 68, detail: "Strong openers on most bullets." },
+    { id: "contact", score: 90, detail: "Contact block is complete." },
+    { id: "keywords", score: 12, detail: "Only a few target keywords appear." },
+    { id: "clarity", score: 70, detail: "Bullets are mostly short and clear." },
+  ],
+  issues: [
+    {
+      severity: "high",
+      category: "Keywords",
+      message: "The target role asks for Kubernetes and the CV does not mention it.",
+      suggestion: "Add Kubernetes to the Infrastructure skills row only if you have used it.",
+      section: "skills",
+    },
+    {
+      severity: "medium",
+      category: "Summary",
+      message: "The summary does not name the target role.",
+      suggestion: "Open the summary with the target job title and your strongest result.",
+      section: "summary",
+    },
+  ],
+};
+
+test("AI ATS review scores the CV and writes the fixes when a key is set", async ({ page }) => {
+  const errors = collectErrors(page);
+  await openStudio(page);
+
+  // Without a key the panel stays local and points to Tools → AI settings.
+  await page.locator("#editor-tab-ats").click();
+  const aiCard = page.locator(".ats-ai-card");
+  await expect(aiCard).toContainText("Add your own API key in Tools");
+  await expect(aiCard.getByRole("button", { name: /Review with AI/ })).toHaveCount(0);
+  const localScore = await page.locator(".score-card .score-number").innerText();
+  expect(localScore).not.toBe("41");
+
+  // Save a key for a custom OpenAI-compatible endpoint (requests are intercepted below).
+  await page.evaluate(() => {
+    window.localStorage.setItem(
+      "aether-cv-ai-v1",
+      JSON.stringify({
+        provider: "custom",
+        baseUrl: "http://127.0.0.1:4173/v1",
+        model: "mock-ats",
+        apiKey: "test-key",
+      }),
+    );
+  });
+  await page.reload();
+  await expect(page.locator(".app-shell")).toBeVisible();
+  await page.locator("#editor-tab-ats").click();
+
+  const captured: { body?: { model?: string; messages?: unknown } } = {};
+  await page.route("**/v1/chat/completions", async (route) => {
+    captured.body = route.request().postDataJSON();
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ choices: [{ message: { content: JSON.stringify(MOCK_AI_ATS_REVIEW) } }] }),
+    });
+  });
+
+  const reviewButton = page.locator(".ats-ai-card").getByRole("button", { name: /Review with AI/ });
+  await expect(reviewButton).toBeVisible();
+  await reviewButton.click();
+
+  // AI score, verdict, breakdown and suggestions replace the local ones.
+  await expect(page.locator(".score-card .score-number")).toHaveText("41");
+  await expect(page.locator(".score-card .score-band")).toHaveText("Entry");
+  await expect(page.locator(".score-card")).toContainText("Scored by mock-ats");
+  await expect(page.locator(".score-card .score-note")).toContainText("mirrors too few words");
+  await expect(page.locator(".score-card")).toContainText("ATS readiness · AI review");
+  await expect(aiCard).toContainText("AI score 41/100");
+  await expect(aiCard.getByRole("button", { name: /Review again/ })).toBeVisible();
+  await expect(page.locator(".readability-card")).toHaveCount(0);
+  const keywordRow = page.locator(".category-row").filter({ hasText: "Keyword overlap" });
+  await expect(keywordRow.locator(".category-score")).toHaveText("12");
+  await expect(keywordRow).toContainText("Only a few target keywords appear");
+  const issues = page.locator(".issue-list .issue-row");
+  await expect(issues.filter({ hasText: "Kubernetes" })).toContainText(
+    "Add Kubernetes to the Infrastructure skills row only if you have used it.",
+  );
+  await expect(issues.filter({ hasText: "Open the summary with the target job title" })).toHaveCount(1);
+  expect(captured.body).toBeTruthy();
+  expect(captured.body?.model).toBe("mock-ats");
+  expect(JSON.stringify(captured.body?.messages)).toContain("Maya Chen");
+  expect(JSON.stringify(captured.body?.messages)).toContain("ATS");
+
+  // An AI fix that names a section opens that section in the editor.
+  await issues.filter({ hasText: "Kubernetes" }).click();
+  await expect(page.locator("#editor-tab-content")).toHaveAttribute("aria-selected", "true");
+
+  // A changed CV or target job makes the review stale; the local score returns until it is run again.
+  await page.locator("#editor-tab-ats").click();
+  await expect(page.locator(".score-card .score-number")).toHaveText("41");
+  await page.locator("#target-jd").fill("Staff platform engineer with Kubernetes and Terraform experience.");
+  await expect(page.locator(".ai-review-stale")).toContainText("Run it again for a fresh score");
+  await expect(page.locator(".score-card .score-number")).not.toHaveText("41");
+  await expect(page.locator(".score-card")).toContainText("ATS readiness · local check");
+  expect(errors).toEqual([]);
+});
+
 test("printed CV has only the Aether mark and name in the bottom right margin", async ({ page }) => {
   const errors = collectErrors(page);
   await openStudio(page);

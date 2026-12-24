@@ -227,9 +227,35 @@ export interface AnalyzerIssue {
   severity: "high" | "medium" | "low";
   category: string;
   message: string;
+  /** Plain-language advice on how to improve the CV (used by AI-written fixes). */
+  suggestion?: string;
+  /** Set when the issue was written by the visitor's own AI model instead of the local rules. */
+  source?: "ai";
   target?: { section: SectionId; itemId?: string; bulletId?: string };
   /** When present, the issue can be fixed live from the Priority fixes list. */
   fix?: AnalyzerFix;
+}
+
+/** Structured answer from the optional AI ATS review (the visitor's own API key). */
+export interface AiAtsCategory {
+  id: CategoryScore["id"];
+  score: number;
+  detail: string;
+}
+
+export interface AiAtsIssue {
+  severity: AnalyzerIssue["severity"];
+  category: string;
+  message: string;
+  suggestion: string;
+  section?: SectionId;
+}
+
+export interface AiAtsResult {
+  overall: number;
+  summary: string;
+  categories: AiAtsCategory[];
+  issues: AiAtsIssue[];
 }
 
 export interface KeywordMatch {
