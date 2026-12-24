@@ -9,6 +9,7 @@ export function ConfirmDialog({
   description,
   confirmLabel,
   cancelLabel = "Cancel",
+  secondaryAction,
   onConfirm,
   onCancel,
 }: {
@@ -17,6 +18,8 @@ export function ConfirmDialog({
   description: string;
   confirmLabel: string;
   cancelLabel?: string;
+  /** Optional extra action shown beside Cancel, e.g. "Download backup first". */
+  secondaryAction?: { label: string; onClick: () => void };
   onConfirm: () => void;
   onCancel: () => void;
 }) {
@@ -29,6 +32,11 @@ export function ConfirmDialog({
       closeLabel="Close confirmation"
       footer={
         <>
+          {secondaryAction ? (
+            <button type="button" className="btn btn-outline" onClick={secondaryAction.onClick}>
+              {secondaryAction.label}
+            </button>
+          ) : null}
           <button type="button" className="btn btn-ghost" onClick={onCancel} data-autofocus>
             {cancelLabel}
           </button>

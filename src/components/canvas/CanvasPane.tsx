@@ -523,8 +523,10 @@ export function CanvasPane({
         role="region"
         aria-label="Resume canvas. Scroll to pan; use the zoom controls above to resize the sheet."
       >
-        {/* 3D stage floor behind the sheet: a perspective grid plane and two light pools. Decorative. */}
+        {/* Animated grid backdrop behind the sheet: a drifting flat grid, a perspective grid
+            floor and two light pools. Decorative. */}
         <div className="canvas-depth" aria-hidden="true">
+          <span className="canvas-depth-grid" />
           <span className="canvas-depth-aura" />
           <span className="canvas-depth-floor" />
         </div>

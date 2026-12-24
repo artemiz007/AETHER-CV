@@ -178,6 +178,18 @@ function isKeywordCandidate(token: string): boolean {
   return /[a-z]/.test(token);
 }
 
+function tokenSetHasKeyword(tokens: Set<string>, keyword: string): boolean {
+  if (tokens.has(keyword)) return true;
+  if (keyword.endsWith("s") && tokens.has(keyword.slice(0, -1))) return true;
+  if (!keyword.endsWith("s") && tokens.has(`${keyword}s`)) return true;
+  return false;
+}
+
+/** True when `text` contains `keyword` as a whole word (simple plural allowed). */
+export function textHasKeyword(text: string, keyword: string): boolean {
+  return tokenSetHasKeyword(new Set(tokenize(text)), keyword);
+}
+
 export function extractKeywords(jd: string, limit = 18): string[] {
   const counts = new Map<string, number>();
   for (const token of tokenize(jd)) {
@@ -235,12 +247,7 @@ function parseKeywords(
     return { matched: [], missing: [], coverage: 0, hasJD: false };
   }
   const corpusTokens = new Set(tokenize(buildCorpus(data)));
-  const hasToken = (keyword: string): boolean => {
-    if (corpusTokens.has(keyword)) return true;
-    if (keyword.endsWith("s") && corpusTokens.has(keyword.slice(0, -1))) return true;
-    if (!keyword.endsWith("s") && corpusTokens.has(`${keyword}s`)) return true;
-    return false;
-  };
+  const hasToken = (keyword: string): boolean => tokenSetHasKeyword(corpusTokens, keyword);
   const matched = keywords.filter(hasToken);
   const missing = keywords.filter((keyword) => !hasToken(keyword));
   return {

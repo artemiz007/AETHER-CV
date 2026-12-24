@@ -25,6 +25,7 @@ import { DETENTS, SPRINGS } from "@/lib/motion/motion-tokens";
 import type { AppAccentId, AppThemeMode } from "@/lib/appTheme";
 import type { EditorSide } from "@/lib/layoutPrefs";
 import { formatCount, isoDateStamp, slugify } from "@/lib/utils";
+import { markBackupDone } from "@/lib/backupPrefs";
 import { useResumeStore } from "@/store/useResumeStore";
 import type { AtsReport, ResumeData, ToastTone } from "@/types/resume";
 import { resumeWordCount } from "@/lib/atsAnalyzer";
@@ -119,6 +120,7 @@ export function TopBar({
     anchor.click();
     anchor.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    markBackupDone();
     onNotify("Resume exported as a JSON backup.", "success");
   };
 

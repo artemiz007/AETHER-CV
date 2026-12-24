@@ -24,6 +24,15 @@ import {
 } from "lucide-react";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Modal } from "@/components/ui/Modal";
+import { Switch } from "@/components/ui/FormControls";
+import {
+  BACKUP_DUE_DAYS,
+  isBackupDue,
+  markBackupDone,
+  readBackupPrefs,
+  setBackupAuto,
+  type BackupPrefs,
+} from "@/lib/backupPrefs";
 import {
   AI_PROVIDER_IDS,
   AI_PROVIDER_META,
@@ -62,7 +71,7 @@ import {
 import { buildShareUrl, type ShareLinkResult } from "@/lib/shareLink";
 import { diffSnapshots, diffSummary } from "@/lib/snapshotDiff";
 import { createExportEnvelope } from "@/lib/validation";
-import { isoDateStamp, slugify } from "@/lib/utils";
+import { cn, isoDateStamp, slugify } from "@/lib/utils";
 import { useResumeStore } from "@/store/useResumeStore";
 import type {
   CoverLetterTone,
@@ -145,6 +154,14 @@ export function ToolsPanel({ onNotify }: { onNotify: (message: string, tone?: To
 
   /* ---------- share link ---------- */
   const [share, setShare] = useState<ShareLinkResult | null>(null);
+
+  /* ---------- JSON backup reminder ---------- */
+  const [backup, setBackup] = useState<BackupPrefs>({ lastBackupAt: null, auto: false });
+  const [backupDue, setBackupDue] = useState(false);
+  useEffect(() => {
+    setBackup(readBackupPrefs());
+    setBackupDue(isBackupDue());
+  }, []);
 
   /* ---------- AI settings ---------- */
   const [aiDraft, setAiDraft] = useState<AiSettings>(DEFAULT_AI_SETTINGS);
@@ -262,7 +279,19 @@ export function ToolsPanel({ onNotify }: { onNotify: (message: string, tone?: To
     const snapshot = currentSnapshot();
     const envelope = createExportEnvelope(snapshot);
     downloadJson(`aether-cv-${snapshotName()}-${isoDateStamp()}.json`, envelope);
+    setBackup(markBackupDone());
+    setBackupDue(false);
     onNotify("Resume exported as a JSON backup.", "success");
+  };
+
+  const handleToggleAutoBackup = (checked: boolean) => {
+    setBackup(setBackupAuto(checked));
+    onNotify(
+      checked
+        ? `Auto-backup on: when you open the studio and the last backup is ${BACKUP_DUE_DAYS} days old, a JSON backup downloads automatically.`
+        : "Auto-backup off. The reminder in this tab still shows when a backup is due.",
+      "info",
+    );
   };
 
   const handleExportJsonResume = () => {
@@ -731,6 +760,49 @@ export function ToolsPanel({ onNotify }: { onNotify: (message: string, tone?: To
           For PDF, use Print / Save PDF in the top bar. Choose the printed layout in Style → Print layout, and check it
           below. JSON Resume is the jsonresume.org format the importer already reads.
         </p>
+      </section>
+
+      {/* ---------------- Backup reminder ---------------- */}
+      <section className="ats-card" aria-labelledby="tools-backup-title">
+        <div className="ats-card-head">
+          <h3 className="ats-card-title" id="tools-backup-title">
+            JSON backup
+          </h3>
+          <span className="ats-card-meta">
+            {backup.lastBackupAt ? `Last: ${formatWhen(backup.lastBackupAt)}` : "No backup yet"}
+          </span>
+        </div>
+        <p className="ats-card-copy">
+          A JSON backup holds your resume, layout, and target job in one file. Keep a recent copy: the studio saves to
+          this browser only, so clearing browser data removes it.
+        </p>
+        <p className={cn("backup-status", backupDue && "is-due")}>
+          <AlertTriangle size={13} aria-hidden="true" />
+          {backupDue
+            ? `No backup in the last ${BACKUP_DUE_DAYS} days. Download one now. Clear all also offers a backup first.`
+            : `Your last backup is less than ${BACKUP_DUE_DAYS} days old.`}
+        </p>
+        <div className="toggle-row toggle-row-compact">
+          <div>
+            <span className="toggle-title" id="auto-backup-label">
+              Auto-backup on open
+            </span>
+            <span className="toggle-hint">
+              Download a JSON backup automatically when {BACKUP_DUE_DAYS} days pass
+            </span>
+          </div>
+          <Switch
+            checked={backup.auto}
+            onChange={handleToggleAutoBackup}
+            label={`Download a JSON backup automatically every ${BACKUP_DUE_DAYS} days`}
+          />
+        </div>
+        <div className="tool-actions">
+          <button type="button" className="btn btn-outline btn-sm" onClick={handleExportJson}>
+            <Download size={13} aria-hidden="true" />
+            Download JSON backup
+          </button>
+        </div>
       </section>
 
       {/* ---------------- PDF export check ---------------- */}

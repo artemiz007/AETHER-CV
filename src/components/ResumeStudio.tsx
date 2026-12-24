@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/CommandPalette";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { IntroScreen } from "@/components/ui/IntroScreen";
+import { OnboardingTour } from "@/components/ui/OnboardingTour";
 import { PaneResizer } from "@/components/ui/PaneResizer";
 import { SharePreview } from "@/components/ui/SharePreview";
 import { Toast } from "@/components/ui/Toast";
@@ -43,6 +44,8 @@ import { DENSITY_OPTIONS, PAPER_OPTIONS, THEME_OPTIONS, VIEW_OPTIONS } from "@/l
 import { buildDocxBlob, paperSizeOf, resumeToDocxParagraphs } from "@/lib/docx";
 import { copyToClipboard, downloadBlob, downloadJson } from "@/lib/download";
 import { markIntroSeen, shouldShowIntro } from "@/lib/introPref";
+import { markTourSeen, shouldShowTour } from "@/lib/tourPref";
+import { isBackupDue, markBackupDone, readBackupPrefs } from "@/lib/backupPrefs";
 import { exportFilename, resumeToPlainText } from "@/lib/plainText";
 import { decodeShareSnapshot } from "@/lib/shareLink";
 import { requestFitPages } from "@/lib/studioEvents";
@@ -88,6 +91,9 @@ const SHORTCUT_GROUPS: ShortcutGroup[] = [
       { keys: "Alt + L", label: "Switch to the next resume layout" },
       { keys: "Alt + T", label: "Toggle the app theme (Light / Black)" },
       { keys: "Alt + M", label: "Toggle Full / Reduced motion (locked off when the OS asks for reduced motion)" },
+      { keys: "Ctrl / ⌘ + Z", label: "Undo the last edit" },
+      { keys: "Ctrl / ⌘ + Shift + Z", label: "Redo the undone edit" },
+      { keys: "Alt + ↑ / ↓", label: "Move the active section up or down (Content tab)" },
     ],
   },
   {
@@ -174,6 +180,7 @@ function Workspace() {
   const [aboutOpen, setAboutOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [tourOpen, setTourOpen] = useState(false);
   // Read-only share link (#r=...): decoded from the URL hash, never from saved data.
   const [shareSnapshot, setShareSnapshot] = useState<ResumeSnapshot | null>(() =>
     typeof window !== "undefined" ? decodeShareSnapshot(window.location.hash) : null,
@@ -235,6 +242,13 @@ function Workspace() {
     if (saved !== "left") setEditorSide(saved);
     const savedWidth = readEditorWidth();
     if (savedWidth !== null) setEditorWidth(savedWidth);
+  }, []);
+
+  // The studio tour also opens on a first visit where the greeting is already marked seen
+  // (for example the visitor closed the tab during the tour earlier). The greeting opens it on Enter.
+  useEffect(() => {
+    if (!intro.open && !shareSnapshot && shouldShowTour()) setTourOpen(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Mirroring the workspace is a two-beat move: both panes first dip toward the side they are
@@ -361,6 +375,7 @@ function Workspace() {
     const snapshot = useResumeStore.getState();
     const envelope = createExportEnvelope({ data: snapshot.data, design: snapshot.design, targetJD: snapshot.targetJD });
     downloadJson(`aether-cv-${slugify(snapshot.data.profile.fullName || "resume")}-${isoDateStamp()}.json`, envelope);
+    markBackupDone();
     notify("Resume exported as a JSON backup.", "success");
   }, [notify]);
 
@@ -402,7 +417,30 @@ function Workspace() {
   const handleEnterStudio = useCallback(() => {
     setIntro({ open: false, instant: false });
     markIntroSeen();
+    // First visit: follow the greeting with the three-step studio tour.
+    if (!shareSnapshot && shouldShowTour()) setTourOpen(true);
+  }, [shareSnapshot]);
+
+  const handleCloseTour = useCallback(() => {
+    setTourOpen(false);
+    markTourSeen();
   }, []);
+
+  // Auto-backup: when enabled in Tools and a backup is due (7 days), download one on open.
+  useEffect(() => {
+    if (intro.open || tourOpen || aboutOpen || shareSnapshot) return;
+    if (!readBackupPrefs().auto || !isBackupDue()) return;
+    const state = useResumeStore.getState();
+    const profile = state.data.profile;
+    const hasContent = Boolean(
+      profile.fullName.trim() || profile.summary.trim() || state.data.experience.length || state.data.skills.length,
+    );
+    if (!hasContent) return;
+    const envelope = createExportEnvelope({ data: state.data, design: state.design, targetJD: state.targetJD });
+    downloadJson(`aether-cv-${slugify(profile.fullName || "resume")}-${isoDateStamp()}.json`, envelope);
+    markBackupDone();
+    notify("Auto-backup downloaded: a JSON copy of your resume.", "success");
+  }, [intro.open, tourOpen, aboutOpen, shareSnapshot, notify]);
 
   const handleOpenAbout = useCallback(() => {
     // The intro sits above modals (z-index 130 vs 80), so close it first; otherwise About opens behind it.
@@ -468,7 +506,44 @@ function Workspace() {
         setPaletteOpen((open) => !open);
         return;
       }
-      if (shareSnapshot || intro.open || aboutOpen || confirmClear || importPreview || paletteOpen || shortcutsOpen) return;
+      if (shareSnapshot) return;
+      // Undo / redo work everywhere in the studio, including while a field has focus, so the
+      // controlled inputs never drift from the store.
+      if (mod && !event.altKey && event.key.toLowerCase() === "z") {
+        event.preventDefault();
+        const store = useResumeStore.getState();
+        if (event.shiftKey) {
+          if (store.future.length > 0) {
+            store.redo();
+            notify("Redid the last edit.", "info");
+          }
+        } else if (store.past.length > 0) {
+          store.undo();
+          notify("Undid the last edit.", "info");
+        } else {
+          notify("Nothing to undo yet.", "info");
+        }
+        return;
+      }
+      if (mod && !event.altKey && event.key.toLowerCase() === "y") {
+        event.preventDefault();
+        const store = useResumeStore.getState();
+        if (store.future.length > 0) {
+          store.redo();
+          notify("Redid the last edit.", "info");
+        }
+        return;
+      }
+      if (intro.open || tourOpen || aboutOpen || confirmClear || importPreview || paletteOpen || shortcutsOpen) return;
+      // Alt + ↑ / ↓ moves the active Content-tab section in the reading order.
+      if (event.altKey && !mod && editorTab === "content" && sectionFocus) {
+        const dir = event.key === "ArrowUp" ? -1 : event.key === "ArrowDown" ? 1 : 0;
+        if (dir !== 0) {
+          event.preventDefault();
+          useResumeStore.getState().moveSection(sectionFocus, dir);
+          return;
+        }
+      }
       if (isTyping(event.target)) return;
       if (!mod && !event.altKey && (event.key === "?" || (event.shiftKey && event.key === "/"))) {
         event.preventDefault();
@@ -518,9 +593,13 @@ function Workspace() {
     shortcutsOpen,
     motionLocked,
     reduceMotion,
+    editorTab,
+    sectionFocus,
+    tourOpen,
     cycleLayout,
     handleThemeModeChange,
     handleMotionReducedChange,
+    notify,
   ]);
 
   const paletteActions = useMemo<PaletteAction[]>(() => {
@@ -860,12 +939,15 @@ function Workspace() {
       <ConfirmDialog
         open={confirmClear}
         title="Clear every section?"
-        description="This removes your profile, summary, experience, education, skills, projects, impact metrics, target job description, and cover letter from this browser. Your layout settings stay as they are, and your saved variants and draft snapshots stay. Export a JSON backup first if you might need this content."
+        description="This removes your profile, summary, experience, education, skills, projects, impact metrics, target job description, and cover letter from this browser. Your layout settings stay as they are, and your saved variants and draft snapshots stay. Download a JSON backup first if you might need this content."
         confirmLabel="Clear all content"
         cancelLabel="Keep my resume"
+        secondaryAction={{ label: "Download backup first", onClick: handlePaletteExportJson }}
         onCancel={() => setConfirmClear(false)}
         onConfirm={handleConfirmClear}
       />
+
+      <OnboardingTour open={tourOpen} onClose={handleCloseTour} />
 
       <IntroScreen
         open={intro.open}

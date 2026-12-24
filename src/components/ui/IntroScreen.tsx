@@ -10,8 +10,8 @@ import { DEPTH, DURATIONS, EASINGS, SPRINGS, STAGGER } from "@/lib/motion/motion
 const HIGHLIGHTS = [
   {
     icon: Layers,
-    title: "Five live layouts",
-    copy: "Editorial, chronicle, matrix, spotlight, and ledger views of the same resume.",
+    title: "Seven live layouts",
+    copy: "Editorial, chronicle, matrix, spotlight, ledger, meridian, and atelier views of the same resume.",
   },
   { icon: ScanSearch, title: "ATS analyzer", copy: "Keyword and readability scoring against a target role." },
   { icon: Upload, title: "Bring your resume", copy: "Import JSON, PDF, Word .docx, or plain text." },

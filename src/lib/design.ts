@@ -143,7 +143,17 @@ export const VIEW_OPTIONS: Array<{
 
 export const SECTION_ACCENT_IDS: SectionAccent[] = ["accent", "custom", "ink"];
 
-export const FONT_IDS: FontId[] = ["inter", "grotesk", "manrope", "lora", "georgia", "mono"];
+export const FONT_IDS: FontId[] = [
+  "inter",
+  "grotesk",
+  "manrope",
+  "lora",
+  "georgia",
+  "mono",
+  "plex",
+  "sourceserif",
+  "fraunces",
+];
 
 export const FONT_OPTIONS: Array<{
   id: FontId;
@@ -187,6 +197,24 @@ export const FONT_OPTIONS: Array<{
     label: "JetBrains Mono",
     hint: "Technical monospace",
     stack: 'var(--font-mono), "JetBrains Mono", ui-monospace, "SFMono-Regular", monospace',
+  },
+  {
+    id: "plex",
+    label: "IBM Plex Sans",
+    hint: "Technical humanist sans",
+    stack: 'var(--font-plex), "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif',
+  },
+  {
+    id: "sourceserif",
+    label: "Source Serif 4",
+    hint: "Readable editorial serif",
+    stack: 'var(--font-source-serif), "Source Serif 4", Georgia, "Times New Roman", serif',
+  },
+  {
+    id: "fraunces",
+    label: "Fraunces",
+    hint: "Expressive display serif",
+    stack: 'var(--font-fraunces), "Fraunces", Georgia, "Times New Roman", serif',
   },
 ];
 
@@ -370,7 +398,87 @@ export const DEFAULT_DESIGN: DesignSettings = {
   printLayout: "editorial",
   breakBefore: [],
   keepTogether: [],
+  printFooter: false,
 };
+
+/** One-click colour + type pairings shown in the Style tab. */
+export interface StylePreset {
+  id: string;
+  label: string;
+  hint: string;
+  swatches: [string, string, string];
+  patch: Partial<DesignSettings>;
+}
+
+export const STYLE_PRESETS: StylePreset[] = [
+  {
+    id: "corporate",
+    label: "Crisp Corporate",
+    hint: "Cobalt accent · matching headings · Inter",
+    swatches: ["#4338CA", "#0E7490", "#FFFDF8"],
+    patch: { accent: "cobalt", sectionAccent: "accent", sectionTint: false, fontFamily: "inter" },
+  },
+  {
+    id: "editorial",
+    label: "Warm Editorial",
+    hint: "Ember accent · tinted headings · Lora serif",
+    swatches: ["#B4532A", "#D9A08A", "#FFFDF8"],
+    patch: { accent: "ember", sectionAccent: "accent", sectionTint: true, fontFamily: "lora" },
+  },
+  {
+    id: "mono",
+    label: "Quiet Monochrome",
+    hint: "Graphite accent · ink headings · Georgia",
+    swatches: ["#334155", "#94A3B8", "#F1F5F9"],
+    patch: { accent: "graphite", sectionAccent: "ink", sectionTint: false, fontFamily: "georgia" },
+  },
+  {
+    id: "fresh",
+    label: "Fresh Signal",
+    hint: "Emerald accent · teal headings · Manrope",
+    swatches: ["#047857", "#0F766E", "#ECFDF5"],
+    patch: {
+      accent: "emerald",
+      sectionAccent: "custom",
+      sectionAccentHex: "#0f766e",
+      sectionTint: false,
+      fontFamily: "manrope",
+    },
+  },
+  {
+    id: "blueprint",
+    label: "Technical Blueprint",
+    hint: "Ion accent · tinted cyan headings · IBM Plex Sans",
+    swatches: ["#0E7490", "#38BDF8", "#ECFEFF"],
+    patch: {
+      accent: "cyan",
+      sectionAccent: "custom",
+      sectionAccentHex: "#0e7490",
+      sectionTint: true,
+      fontFamily: "plex",
+    },
+  },
+];
+
+/** True when the current design already matches a preset's colour + type choices. */
+export function matchesStylePreset(
+  design: Pick<DesignSettings, "accent" | "sectionAccent" | "sectionTint" | "fontFamily" | "sectionAccentHex">,
+  preset: StylePreset,
+): boolean {
+  const patch = preset.patch;
+  if (patch.accent !== undefined && design.accent !== patch.accent) return false;
+  if (patch.sectionAccent !== undefined && design.sectionAccent !== patch.sectionAccent) return false;
+  if (patch.sectionTint !== undefined && design.sectionTint !== patch.sectionTint) return false;
+  if (patch.fontFamily !== undefined && design.fontFamily !== patch.fontFamily) return false;
+  if (
+    patch.sectionAccent === "custom" &&
+    patch.sectionAccentHex !== undefined &&
+    design.sectionAccentHex.toLowerCase() !== patch.sectionAccentHex.toLowerCase()
+  ) {
+    return false;
+  }
+  return true;
+}
 
 /** CSS font stack for a resume font id. */
 export function fontStack(font: FontId): string {

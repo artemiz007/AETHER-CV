@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Download, PencilLine, Printer } from "lucide-react";
+import QRCode from "qrcode";
+import { Download, PencilLine, Printer, QrCode } from "lucide-react";
 import { PrintResume } from "@/components/canvas/PrintResume";
 import { ResumeSheet } from "@/components/canvas/ResumeSheet";
 import { BrandMark } from "@/components/ui/BrandMark";
@@ -9,6 +10,9 @@ import { PAPER_OPTIONS } from "@/lib/design";
 import { displayName } from "@/lib/resumeDisplay";
 import { clamp, cn } from "@/lib/utils";
 import type { ResumeSnapshot } from "@/types/resume";
+
+/** Largest share link that still fits in a version 40 QR code (byte mode, level L). */
+const QR_MAX_URL_CHARS = 2953;
 
 /**
  * Read-only view for a shared resume link (#r=...). Data comes from the URL
@@ -30,6 +34,45 @@ export function SharePreview({
   const [stageWidth, setStageWidth] = useState(0);
   const [pages, setPages] = useState(1);
   const [sheetHeight, setSheetHeight] = useState(paper.height);
+  const [qrOpen, setQrOpen] = useState(false);
+  const [qrSrc, setQrSrc] = useState<string | null>(null);
+  const [qrUrl, setQrUrl] = useState("");
+  const [qrNote, setQrNote] = useState("");
+
+  // QR code: drawn locally as a PNG data URL. Long links do not fit in a QR code.
+  useEffect(() => {
+    if (!qrOpen) return;
+    let cancelled = false;
+    const url = window.location.href;
+    if (url.length > QR_MAX_URL_CHARS) {
+      setQrSrc(null);
+      setQrNote(
+        `This share link is ${url.length.toLocaleString()} characters long — too long for a QR code (max ${QR_MAX_URL_CHARS.toLocaleString()}). Copy the link instead, or remove the photo and shorten the resume.`,
+      );
+      return;
+    }
+    setQrNote("");
+    setQrUrl(url);
+    QRCode.toDataURL(url, {
+      errorCorrectionLevel: "L",
+      margin: 1,
+      width: 208,
+      color: { dark: "#0b1020", light: "#ffffff" },
+    })
+      .then((dataUrl) => {
+        if (!cancelled) setQrSrc(dataUrl);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setQrSrc(null);
+          setQrNote("Could not draw the QR code in this browser. Copy the link instead.");
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [qrOpen]);
+
 
   useEffect(() => {
     const stage = stageRef.current;
@@ -70,12 +113,37 @@ export function SharePreview({
               <PencilLine size={14} aria-hidden="true" />
               <span>Open my studio</span>
             </button>
+            <button type="button" className="btn btn-outline btn-sm" onClick={() => setQrOpen((open) => !open)} aria-expanded={qrOpen} aria-controls="share-qr-panel">
+              <QrCode size={14} aria-hidden="true" />
+              <span>QR code</span>
+            </button>
             <button type="button" className="btn btn-primary btn-sm" onClick={onImport}>
               <Download size={14} aria-hidden="true" />
               <span>Import a copy</span>
             </button>
           </div>
         </header>
+
+        {qrOpen ? (
+          <div className="share-qr-card" id="share-qr-panel">
+            {qrSrc ? (
+              <img className="share-qr-img" src={qrSrc} alt={`QR code that opens the shared resume of ${name}`} width={208} height={208} />
+            ) : (
+              <div className="share-qr-placeholder" aria-hidden="true">
+                <QrCode size={54} />
+              </div>
+            )}
+            <div className="share-qr-copy">
+              <strong>Scan to open this resume</strong>
+              {qrNote ? (
+                <span>{qrNote}</span>
+              ) : (
+                <span>Point a phone camera at the code to open this read-only resume on a phone. The code is drawn in this browser; the link is not sent anywhere.</span>
+              )}
+              {qrSrc && qrUrl ? <code className="share-qr-url">{qrUrl.length} characters</code> : null}
+            </div>
+          </div>
+        ) : null}
 
         <div
           ref={stageRef}

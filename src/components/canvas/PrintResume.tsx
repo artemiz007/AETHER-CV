@@ -52,9 +52,17 @@ export function PrintResume({
     );
   }
 
+  // Page footer: name on the left, "Page X of Y" on the right, on every printed page.
+  // Uses @page margin boxes (Chromium 131+); other browsers skip the footer and still print the CV.
+  const cssText = (value: string) => `"${value.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/[\r\n]+/g, " ")}"`;
+  const footerName = cssText(data.profile.fullName.trim() || "Resume");
+  const footerMarginBoxes = design.printFooter
+    ? `\n  @bottom-left { content: ${footerName}; font-family: Arial, Helvetica, sans-serif; font-size: 8pt; color: #667085; }\n  @bottom-right { content: "Page " counter(page) " of " counter(pages); font-family: Arial, Helvetica, sans-serif; font-size: 8pt; color: #667085; }`
+    : "";
+
   return (
     <div className="print-document" aria-hidden="true">
-      <style media="print">{`@page { size: ${paper.cssSize}; margin: ${paper.margin}; }\n${breakRules.join("\n")}`}</style>
+      <style media="print">{`@page { size: ${paper.cssSize}; margin: ${paper.margin};${footerMarginBoxes}\n}\n${breakRules.join("\n")}`}</style>
       <article
         className={`resume-sheet print-resume theme-${theme} accent-${design.accent} density-${design.density} font-${design.fontFamily} sheet-view-${view}${design.sectionTint ? " has-sec-tint" : ""}`}
         style={sheetStyle}

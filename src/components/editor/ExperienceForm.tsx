@@ -1,8 +1,8 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowDown, ArrowUp, Plus, Sparkles, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, Minus, Plus, Sparkles, Trash2 } from "lucide-react";
 import { TextField } from "@/components/ui/FormControls";
 import {
   getAiSettingsSnapshot,
@@ -10,7 +10,7 @@ import {
   isAiConfigured,
   subscribeAiSettings,
 } from "@/lib/aiSettings";
-import { getBulletSignals } from "@/lib/atsAnalyzer";
+import { analyzeResume, extractKeywords, getBulletSignals, textHasKeyword } from "@/lib/atsAnalyzer";
 import { TEXT_LIMITS } from "@/lib/design";
 import { cn, truncate } from "@/lib/utils";
 import { DETENTS, LIST_ITEM, LIST_ROW, SPRINGS } from "@/lib/motion/motion-tokens";
@@ -26,6 +26,8 @@ function BulletRow({
   index,
   exp,
   aiReady,
+  jdKeywords,
+  jdMissing,
   onChange,
   onRemove,
   onEnhance,
@@ -34,6 +36,10 @@ function BulletRow({
   index: number;
   exp: ExperienceItem;
   aiReady: boolean;
+  /** Target-job keywords (from the ATS tab). Empty when no job description is set. */
+  jdKeywords: string[];
+  /** Target-job keywords that are missing from the whole resume. */
+  jdMissing: string[];
   onChange: (text: string) => void;
   onRemove: () => void;
   onEnhance: (request: EnhanceRequest) => void;
@@ -42,6 +48,8 @@ function BulletRow({
   const isEmpty = bullet.text.trim().length === 0;
   const rows = Math.min(6, Math.max(3, Math.ceil(bullet.text.length / 56)));
   const roleLabel = exp.role.trim() || "this role";
+  const foundKeywords = isEmpty ? [] : jdKeywords.filter((keyword) => textHasKeyword(bullet.text, keyword));
+  const extraFound = foundKeywords.length - 6;
 
   return (
     <motion.div
@@ -94,6 +102,35 @@ function BulletRow({
         onChange={(event) => onChange(event.target.value)}
       />
 
+      {!isEmpty && jdKeywords.length > 0 ? (
+        <div className="bullet-keywords" aria-live="polite">
+          <span className="bullet-keywords-label">Job keywords</span>
+          {foundKeywords.length > 0 ? (
+            foundKeywords.slice(0, 6).map((keyword) => (
+              <span key={keyword} className="bullet-kw is-found" title={`“${keyword}” is in this bullet`}>
+                <Check size={10} strokeWidth={3} aria-hidden="true" />
+                {keyword}
+              </span>
+            ))
+          ) : (
+            <span className="bullet-kw is-none" title="No target-job keyword in this bullet yet">
+              No match
+            </span>
+          )}
+          {extraFound > 0 ? <span className="bullet-kw is-more">+{extraFound}</span> : null}
+          {jdMissing.slice(0, 3).map((keyword) => (
+            <span
+              key={keyword}
+              className="bullet-kw is-missing"
+              title={`“${keyword}” is in the target job but missing from your whole resume`}
+            >
+              <Minus size={10} strokeWidth={3} aria-hidden="true" />
+              {keyword}
+            </span>
+          ))}
+        </div>
+      ) : null}
+
       <div className="bullet-actions">
         <button
           type="button"
@@ -143,7 +180,17 @@ export function ExperienceForm({
   onRequestDelete: (request: DeleteRequest) => void;
   onEnhance: (request: EnhanceRequest) => void;
 }) {
-  const experience = useResumeStore((state) => state.data.experience);
+  const data = useResumeStore((state) => state.data);
+  const experience = data.experience;
+  const targetJD = useResumeStore((state) => state.targetJD);
+  const jdKeywords = useMemo(() => {
+    const jd = targetJD.trim();
+    return jd.length >= 30 ? extractKeywords(jd) : [];
+  }, [targetJD]);
+  const jdMissing = useMemo(
+    () => (jdKeywords.length > 0 ? analyzeResume(data, targetJD).missingKeywords : []),
+    [data, targetJD, jdKeywords],
+  );
   const addExperience = useResumeStore((state) => state.addExperience);
   const updateExperience = useResumeStore((state) => state.updateExperience);
   const removeExperience = useResumeStore((state) => state.removeExperience);
@@ -325,6 +372,8 @@ export function ExperienceForm({
                         index={bulletIndex}
                         exp={exp}
                         aiReady={aiReady}
+                        jdKeywords={jdKeywords}
+                        jdMissing={jdMissing}
                         onChange={(text) => updateBullet(exp.id, bullet.id, text)}
                         onRemove={() => requestRemoveBullet(exp, bullet)}
                         onEnhance={onEnhance}

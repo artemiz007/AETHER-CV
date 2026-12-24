@@ -14,6 +14,7 @@ import {
   PHOTO_SHAPE_OPTIONS,
   PHOTO_SIZE_OPTIONS,
   SECTION_IDS,
+  STYLE_PRESETS,
   THEME_OPTIONS,
   TYPOGRAPHY_LIMITS,
   VIEW_OPTIONS,
@@ -21,6 +22,7 @@ import {
   formatMultiplier,
   formatPercent,
   formatPx,
+  matchesStylePreset,
   normalizeHexColor,
   roundScale,
   sectionPx,
@@ -309,6 +311,41 @@ export function DesignDeck() {
           <RotateCcw size={12} aria-hidden="true" />
           Reset style
         </motion.button>
+      </div>
+
+      <div className="deck-block preset-block">
+        <div className="group-head">
+          <span className="group-label" id="preset-label">
+            Style presets
+          </span>
+          <span className="group-readout">One click: colour + type</span>
+        </div>
+        <div className="preset-grid" role="group" aria-labelledby="preset-label">
+          {STYLE_PRESETS.map((preset) => {
+            const active = matchesStylePreset(design, preset);
+            return (
+              <button
+                key={preset.id}
+                type="button"
+                className={cn("preset-btn", active && "is-active")}
+                aria-pressed={active}
+                aria-label={`${preset.label}: ${preset.hint}`}
+                title={preset.hint}
+                onClick={() => setDesign(preset.patch)}
+              >
+                <span className="preset-swatch" aria-hidden="true">
+                  {preset.swatches.map((swatch, index) => (
+                    <i key={index} style={{ backgroundColor: swatch }} />
+                  ))}
+                </span>
+                <span className="preset-copy">
+                  <span className="preset-name">{preset.label}</span>
+                  <span className="preset-hint">{preset.hint}</span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       <div className="view-grid" role="group" aria-label="Resume view mode">
@@ -937,6 +974,19 @@ export function DesignDeck() {
           ATS Editorial prints the crisp single-column layout on white paper. Current layout prints the view and paper
           theme shown on screen.
         </p>
+        <div className="toggle-row toggle-row-compact">
+          <div>
+            <span className="toggle-title" id="print-footer-label">
+              Page footer
+            </span>
+            <span className="toggle-hint">Name on the left, “Page X of Y” on the right of every printed page</span>
+          </div>
+          <Switch
+            checked={design.printFooter}
+            onChange={(checked) => setDesign({ printFooter: checked })}
+            label="Print the name and page number in the page footer"
+          />
+        </div>
       </div>
 
       <div className="deck-block">

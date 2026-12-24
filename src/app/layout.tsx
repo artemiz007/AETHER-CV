@@ -1,5 +1,14 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, JetBrains_Mono, Lora, Manrope, Space_Grotesk } from "next/font/google";
+import {
+  Fraunces,
+  IBM_Plex_Sans,
+  Inter,
+  JetBrains_Mono,
+  Lora,
+  Manrope,
+  Source_Serif_4,
+  Space_Grotesk,
+} from "next/font/google";
 import { STORE_STORAGE_KEY } from "@/lib/appTheme";
 import "./globals.css";
 import "./resume.css";
@@ -52,6 +61,25 @@ const lora = Lora({
   display: "swap",
 });
 
+const plex = IBM_Plex_Sans({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-plex",
+  display: "swap",
+});
+
+const sourceSerif = Source_Serif_4({
+  subsets: ["latin"],
+  variable: "--font-source-serif",
+  display: "swap",
+});
+
+const fraunces = Fraunces({
+  subsets: ["latin"],
+  variable: "--font-fraunces",
+  display: "swap",
+});
+
 export const metadata: Metadata = {
   title: "AETHER // CV — Resume Studio",
   description:
@@ -91,7 +119,7 @@ export default function RootLayout({
     <html
       lang="en"
       data-theme="light"
-      className={`${display.variable} ${sans.variable} ${mono.variable} ${manrope.variable} ${lora.variable}`}
+      className={`${display.variable} ${sans.variable} ${mono.variable} ${manrope.variable} ${lora.variable} ${plex.variable} ${sourceSerif.variable} ${fraunces.variable}`}
       suppressHydrationWarning
     >
       <head>

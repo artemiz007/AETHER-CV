@@ -248,6 +248,20 @@
   --display: var(--font-mono), "JetBrains Mono", ui-monospace, "SFMono-Regular", monospace;
   --body: var(--font-mono), "JetBrains Mono", ui-monospace, "SFMono-Regular", monospace;
 }
+.resume-sheet.font-plex {
+  --display: var(--font-plex), "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --body: var(--font-plex), "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+}
+.resume-sheet.font-sourceserif {
+  --display: var(--font-source-serif), "Source Serif 4", Georgia, "Times New Roman", serif;
+  --body: var(--font-source-serif), "Source Serif 4", Georgia, "Times New Roman", serif;
+  --mono: var(--font-source-serif), "Source Serif 4", Georgia, "Times New Roman", serif;
+}
+.resume-sheet.font-fraunces {
+  --display: var(--font-fraunces), "Fraunces", Georgia, "Times New Roman", serif;
+  --body: var(--font-fraunces), "Fraunces", Georgia, "Times New Roman", serif;
+  --mono: var(--font-fraunces), "Fraunces", Georgia, "Times New Roman", serif;
+}
 
 .resume-sheet-content {
   position: relative;

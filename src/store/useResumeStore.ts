@@ -167,6 +167,12 @@ export interface ResumeState extends ResumeSnapshot {
   setBulletOrder: (experienceId: string, ids: string[]) => void;
   setExperienceHidden: (id: string, hidden: boolean) => void;
   splitBullet: (experienceId: string, bulletId: string, parts: string[]) => void;
+
+  /* ---- Undo / redo (in memory only, never persisted) ---- */
+  past: ResumeSnapshot[];
+  future: ResumeSnapshot[];
+  undo: () => void;
+  redo: () => void;
 }
 
 function moveByIndex<T>(list: T[], index: number, direction: -1 | 1): T[] {
@@ -188,9 +194,59 @@ function moveById<T extends { id: string }>(
 
 const bootSnapshot = createSampleSnapshot();
 
+/** Undo stack: how many snapshots are kept, and how long edits are grouped into one step. */
+const HISTORY_LIMIT = 60;
+const HISTORY_COALESCE_MS = 700;
+let lastHistoryAt = 0;
+let historyApplying = false;
+
+function historySnapshot(state: ResumeState): ResumeSnapshot {
+  return { data: state.data, design: state.design, targetJD: state.targetJD };
+}
+
 export const useResumeStore = create<ResumeState>()(
   persist(
-    (set, get) => ({
+    (setRaw, get) => {
+      // Every action calls `set`. Changes to the resume content, design, or target job are
+      // recorded on an undo stack first; rapid edits (typing, dragging a slider) merge into one step.
+      const set: typeof setRaw = ((partial, replace) => {
+        if (historyApplying) {
+          setRaw(partial as never, replace as never);
+          return;
+        }
+        const prev = get();
+        const patch =
+          typeof partial === "function"
+            ? (partial as (state: ResumeState) => Partial<ResumeState> | ResumeState)(prev)
+            : partial;
+        if (patch && typeof patch === "object") {
+          const next = patch as Partial<ResumeState>;
+          const tracked =
+            (next.data !== undefined && next.data !== prev.data) ||
+            (next.design !== undefined && next.design !== prev.design) ||
+            (next.targetJD !== undefined && next.targetJD !== prev.targetJD);
+          if (tracked) {
+            const now = Date.now();
+            const coalesce = now - lastHistoryAt <= HISTORY_COALESCE_MS && prev.past.length > 0;
+            const before = historySnapshot(prev);
+            setRaw(
+              ((state: ResumeState) => ({
+                ...(typeof next === "function" ? {} : next),
+                past: coalesce
+                  ? state.past
+                  : [...state.past.slice(-(HISTORY_LIMIT - 1)), before],
+                future: [],
+              })) as never,
+              replace as never,
+            );
+            lastHistoryAt = now;
+            return;
+          }
+        }
+        setRaw(partial as never, replace as never);
+      }) as typeof setRaw;
+
+      return {
       data: bootSnapshot.data,
       design: bootSnapshot.design,
       targetJD: bootSnapshot.targetJD,
@@ -201,6 +257,8 @@ export const useResumeStore = create<ResumeState>()(
       activeVariantId: null,
       snapshots: [],
       coverLetter: "",
+      past: [],
+      future: [],
 
       setProfileField: (field, value) =>
         set((state) => {
@@ -737,7 +795,42 @@ export const useResumeStore = create<ResumeState>()(
             }),
           },
         })),
-    }),
+
+      undo: () => {
+        const state = get();
+        const previous = state.past[state.past.length - 1];
+        if (!previous) return;
+        const current = historySnapshot(state);
+        historyApplying = true;
+        set({
+          data: previous.data,
+          design: previous.design,
+          targetJD: previous.targetJD,
+          past: state.past.slice(0, -1),
+          future: [...state.future.slice(-(HISTORY_LIMIT - 1)), current],
+        });
+        historyApplying = false;
+        lastHistoryAt = 0;
+      },
+
+      redo: () => {
+        const state = get();
+        const next = state.future[state.future.length - 1];
+        if (!next) return;
+        const current = historySnapshot(state);
+        historyApplying = true;
+        set({
+          data: next.data,
+          design: next.design,
+          targetJD: next.targetJD,
+          past: [...state.past.slice(-(HISTORY_LIMIT - 1)), current],
+          future: state.future.slice(0, -1),
+        });
+        historyApplying = false;
+        lastHistoryAt = 0;
+      },
+      };
+    },
     {
       name: "aether-cv-v1",
       version: 1,

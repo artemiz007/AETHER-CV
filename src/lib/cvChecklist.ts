@@ -4,7 +4,7 @@
  * whether it passes plus a one-line hint shown only while it is failing.
  */
 import type { AtsReport, DesignSettings, ResumeData } from "@/types/resume";
-import { countWords } from "./resumeDisplay";
+import { countWords, splitSentences } from "./resumeDisplay";
 
 export interface PerfectCheck {
   id: string;
@@ -14,6 +14,27 @@ export interface PerfectCheck {
 }
 
 const DIGIT_RE = /\d/;
+
+/** Repeated adjacent words such as "the the" or "team team". */
+const REPEATED_WORD_RE = /\b([A-Za-z][A-Za-z'-]{1,})\s+\1\b/gi;
+
+/** Passive voice: a form of "to be" followed by a past participle. */
+const PASSIVE_RE =
+  /\b(?:was|were|is|are|been|being|be)\s+(?:\w+ly\s+)?(?:[a-z]+ed|done|made|built|written|driven|led|managed|run|held|sent|given|taken|shown|known|found|won|grown|drawn|seen|set|put|cut|paid|sold|told|chosen|broken|spoken|brought|bought|caught|taught|thought|kept|left|felt|meant|met)\b/i;
+
+const LONG_BULLET_WORDS = 32;
+
+function repeatedWordsIn(text: string): string[] {
+  const found: string[] = [];
+  REPEATED_WORD_RE.lastIndex = 0;
+  let match: RegExpExecArray | null;
+  while ((match = REPEATED_WORD_RE.exec(text)) !== null) {
+    const word = match[1].toLowerCase();
+    found.push(`${match[1]} ${match[1]}`.trim());
+    void word;
+  }
+  return found;
+}
 
 function hasContactDetails(data: ResumeData): boolean {
   const { email, phone, location } = data.profile;
@@ -90,6 +111,46 @@ export function buildPerfectChecks(
         ? "Add bullets with numbers — %, $, time saved, or scale."
         : `${quantified.length} of ${filledBullets.length} bullets have a number. Aim for at least 60%.`,
     passed: quantifiedOk,
+  });
+
+  /* Tone hints: repeated words, passive voice, long sentences */
+  const prosePieces = [data.profile.summary, ...filledBullets.map((bullet) => bullet.text)];
+  const repeated = prosePieces.flatMap((text) => repeatedWordsIn(text));
+  checks.push({
+    id: "repeats",
+    title: "No repeated words",
+    hint:
+      repeated.length === 0
+        ? ""
+        : `Fix repeated words such as “${repeated.slice(0, 3).join("”, “")}” in the summary or bullet text.`,
+    passed: repeated.length === 0,
+  });
+
+  const passiveBullets = filledBullets.filter((bullet) => PASSIVE_RE.test(bullet.text));
+  const passiveOk = passiveBullets.length <= 1 || passiveBullets.length / Math.max(1, filledBullets.length) < 0.2;
+  checks.push({
+    id: "passive",
+    title: "Active voice in bullets",
+    hint:
+      passiveBullets.length === 0
+        ? ""
+        : `${passiveBullets.length} of ${filledBullets.length} bullets use passive voice (“was …, were …”). Lead with the action: “Led a team…” instead of “Was responsible for…”.`,
+    passed: passiveOk,
+  });
+
+  const longBullets = filledBullets.filter((bullet) => countWords(bullet.text) > LONG_BULLET_WORDS);
+  const longSummarySentences = splitSentences(data.profile.summary).filter(
+    (sentence) => countWords(sentence) > LONG_BULLET_WORDS,
+  );
+  const longTotal = longBullets.length + longSummarySentences.length;
+  checks.push({
+    id: "long-sentences",
+    title: `Short sentences (${LONG_BULLET_WORDS} words or fewer)`,
+    hint:
+      longTotal === 0
+        ? ""
+        : `${longTotal} ${longTotal === 1 ? "sentence runs" : "sentences run"} past ${LONG_BULLET_WORDS} words${longBullets[0] ? ` — for example “${longBullets[0].text.trim().slice(0, 48)}…” (${countWords(longBullets[0].text)} words)` : ""}. Trim each to one clear idea.`,
+    passed: longTotal === 0,
   });
 
   const categories = new Set(data.skills.map((skill) => skill.category));

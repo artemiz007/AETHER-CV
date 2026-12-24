@@ -26,8 +26,17 @@ export type Density = "compact" | "comfortable" | "spacious";
 
 export type PaperSize = "a4" | "letter";
 
-/** Resume typeface. `inter`, `grotesk`, `manrope`, `lora`, `mono` ship with the app; `georgia` is a system serif. */
-export type FontId = "inter" | "grotesk" | "manrope" | "lora" | "georgia" | "mono";
+/** Resume typeface. `inter`, `grotesk`, `manrope`, `lora`, `plex`, `sourceserif`, `fraunces`, `mono` ship with the app; `georgia` is a system serif. */
+export type FontId =
+  | "inter"
+  | "grotesk"
+  | "manrope"
+  | "lora"
+  | "georgia"
+  | "mono"
+  | "plex"
+  | "sourceserif"
+  | "fraunces";
 
 /** Shape of the profile photo frame on the resume. */
 export type PhotoShape = "circle" | "rounded" | "square";
@@ -159,6 +168,8 @@ export interface DesignSettings {
   breakBefore: SectionId[];
   /** Sections that stay on one printed page (kept together). */
   keepTogether: SectionId[];
+  /** Print a footer on every page: the name on the left, "Page X of Y" on the right. */
+  printFooter: boolean;
 }
 
 /** Print output layout. */

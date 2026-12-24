@@ -11,3 +11,7 @@ next-env.d.ts
 
 # Playwright MCP scratch output
 .playwright-mcp/
+
+# Playwright smoke-test output
+test-results/
+playwright-report/
