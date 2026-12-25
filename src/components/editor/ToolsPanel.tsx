@@ -8,7 +8,6 @@ import {
   Copy,
   Download,
   FileCheck2,
-  FileText,
   GitCompare,
   History,
   Layers,
@@ -28,7 +27,6 @@ import { Switch } from "@/components/ui/FormControls";
 import {
   BACKUP_DUE_DAYS,
   isBackupDue,
-  markBackupDone,
   readBackupPrefs,
   setBackupAuto,
   type BackupPrefs,
@@ -56,12 +54,10 @@ import {
   buildDocxBlob,
   coverLetterToDocxParagraphs,
   paperSizeOf,
-  resumeToDocxParagraphs,
 } from "@/lib/docx";
-import { copyToClipboard, downloadBlob, downloadJson, downloadText } from "@/lib/download";
+import { copyToClipboard, downloadBlob, downloadText } from "@/lib/download";
 import { FileExtractionError, extractTextFromFile } from "@/lib/fileText";
-import { exportFilename, resumeToPlainText } from "@/lib/plainText";
-import { toJsonResume } from "@/lib/plainExports";
+import { exportFilename } from "@/lib/plainText";
 import {
   checkPrintDom,
   checkResumeText,
@@ -70,8 +66,7 @@ import {
 } from "@/lib/pdfCheck";
 import { buildShareUrl, type ShareLinkResult } from "@/lib/shareLink";
 import { diffSnapshots, diffSummary } from "@/lib/snapshotDiff";
-import { createExportEnvelope } from "@/lib/validation";
-import { cn, isoDateStamp, slugify } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { useResumeStore } from "@/store/useResumeStore";
 import type {
   CoverLetterTone,
@@ -249,41 +244,6 @@ export function ToolsPanel({ onNotify }: { onNotify: (message: string, tone?: To
     onNotify("Cover letter downloaded as a Word .docx file.", "success");
   };
 
-  /** Opens a clean print window with just the letter (Print / Save as PDF from there). */
-  const handlePrintCover = () => {
-    const printWindow = window.open("", "_blank");
-    if (!printWindow) {
-      onNotify("The browser blocked the print window. Allow pop-ups for this site and try again, or download the .docx.", "error");
-      return;
-    }
-    const escapeHtml = (value: string) =>
-      value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-    const paragraphs = coverLetter
-      .replace(/\r\n?/g, "\n")
-      .split(/\n{2,}/)
-      .map((block) => `<p>${escapeHtml(block.trim()).replace(/\n/g, "<br>")}</p>`)
-      .join("");
-    const title = `${data.profile.fullName.trim() || "Cover letter"} — Cover letter`;
-    printWindow.document.write(
-      `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(title)}</title><style>body{font-family:Georgia,"Times New Roman",serif;color:#111827;line-height:1.55;font-size:12pt;max-width:6.6in;margin:0.7in auto;padding:0 12px;}p{margin:0 0 12px;}@media print{body{margin:0;max-width:none;}}</style></head><body>${paragraphs}</body></html>`,
-    );
-    printWindow.document.close();
-    printWindow.focus();
-    window.setTimeout(() => printWindow.print(), 120);
-  };
-
-  /* ---------- exports ---------- */
-  const snapshotName = () => slugify(data.profile.fullName || "resume");
-
-  const handleExportJson = () => {
-    const snapshot = currentSnapshot();
-    const envelope = createExportEnvelope(snapshot);
-    downloadJson(`aether-cv-${snapshotName()}-${isoDateStamp()}.json`, envelope);
-    setBackup(markBackupDone());
-    setBackupDue(false);
-    onNotify("Resume exported as a JSON backup.", "success");
-  };
-
   const handleToggleAutoBackup = (checked: boolean) => {
     setBackup(setBackupAuto(checked));
     onNotify(
@@ -292,27 +252,6 @@ export function ToolsPanel({ onNotify }: { onNotify: (message: string, tone?: To
         : "Auto-backup off. The reminder in this tab still shows when a backup is due.",
       "info",
     );
-  };
-
-  const handleExportJsonResume = () => {
-    downloadJson(exportFilename(data, "aether-jsonresume", "json"), toJsonResume(data));
-    onNotify("Exported in JSON Resume (jsonresume.org) format. AETHER can import it back.", "success");
-  };
-
-  const handleExportTxt = () => {
-    downloadText(exportFilename(data, "aether-cv", "txt"), resumeToPlainText(data, design, "txt"));
-    onNotify("Plain-text resume downloaded. Good for online application forms.", "success");
-  };
-
-  const handleExportMd = () => {
-    downloadText(exportFilename(data, "aether-cv", "md"), resumeToPlainText(data, design, "md"), "text/markdown;charset=utf-8");
-    onNotify("Markdown resume downloaded.", "success");
-  };
-
-  const handleExportDocx = () => {
-    const blob = buildDocxBlob(resumeToDocxParagraphs(data, design), paperSizeOf(design));
-    downloadBlob(exportFilename(data, "aether-cv", "docx"), blob);
-    onNotify("Word .docx resume downloaded. Layout settings (font, density) are noted in Style.", "success");
   };
 
   /* ---------- PDF check ---------- */
@@ -640,8 +579,9 @@ export function ToolsPanel({ onNotify }: { onNotify: (message: string, tone?: To
           <span className="ats-card-meta">{coverWords} {coverWords === 1 ? "word" : "words"}</span>
         </div>
         <p className="ats-card-copy">
-          Build a short draft from your resume and the target job in the ATS tab, then edit it here. The local draft
-          uses fixed templates and adds no facts; an AI draft uses your own key if you added one below.
+          Build a short draft from your resume and the target job in the ATS tab, then edit it here. The letter is
+          shown under the CV and prints on the next page in the same style. The local draft uses fixed templates and
+          adds no facts; an AI draft uses your own key if you added one below.
         </p>
         <div className="segmented seg-3" role="group" aria-label="Cover letter tone">
           {COVER_LETTER_TONES.map((option) => {
@@ -719,46 +659,10 @@ export function ToolsPanel({ onNotify }: { onNotify: (message: string, tone?: To
             <Download size={13} aria-hidden="true" />
             Word .docx
           </button>
-          <button type="button" className="btn btn-outline btn-sm" onClick={handlePrintCover} disabled={!coverLetter.trim()}>
-            <FileText size={13} aria-hidden="true" />
-            Print / PDF
-          </button>
-        </div>
-      </section>
-
-      {/* ---------------- Exports ---------------- */}
-      <section className="ats-card" aria-labelledby="tools-export-title">
-        <div className="ats-card-head">
-          <h3 className="ats-card-title" id="tools-export-title">
-            Export formats
-          </h3>
-          <span className="ats-card-meta">All local</span>
-        </div>
-        <div className="export-grid">
-          <button type="button" className="btn btn-outline btn-sm" onClick={handleExportJson}>
-            <FileText size={13} aria-hidden="true" />
-            JSON backup
-          </button>
-          <button type="button" className="btn btn-outline btn-sm" onClick={handleExportJsonResume}>
-            <FileText size={13} aria-hidden="true" />
-            JSON Resume
-          </button>
-          <button type="button" className="btn btn-outline btn-sm" onClick={handleExportTxt}>
-            <FileText size={13} aria-hidden="true" />
-            Plain text (.txt)
-          </button>
-          <button type="button" className="btn btn-outline btn-sm" onClick={handleExportMd}>
-            <FileText size={13} aria-hidden="true" />
-            Markdown (.md)
-          </button>
-          <button type="button" className="btn btn-outline btn-sm" onClick={handleExportDocx}>
-            <Download size={13} aria-hidden="true" />
-            Word (.docx)
-          </button>
         </div>
         <p className="group-hint">
-          For PDF, use Print / Save PDF in the top bar. Choose the printed layout in Style → Print layout, and check it
-          below. JSON Resume is the jsonresume.org format the importer already reads.
+          PDF export prints the CV and the cover letter together (cover letter on the next page). Use Export → PDF in
+          the top bar.
         </p>
       </section>
 
@@ -779,7 +683,7 @@ export function ToolsPanel({ onNotify }: { onNotify: (message: string, tone?: To
         <p className={cn("backup-status", backupDue && "is-due")}>
           <AlertTriangle size={13} aria-hidden="true" />
           {backupDue
-            ? `No backup in the last ${BACKUP_DUE_DAYS} days. Download one now. Clear all also offers a backup first.`
+            ? `No backup in the last ${BACKUP_DUE_DAYS} days. Use Export → JSON backup in the top bar. Reset workspace also offers a backup first.`
             : `Your last backup is less than ${BACKUP_DUE_DAYS} days old.`}
         </p>
         <div className="toggle-row toggle-row-compact">
@@ -796,12 +700,6 @@ export function ToolsPanel({ onNotify }: { onNotify: (message: string, tone?: To
             onChange={handleToggleAutoBackup}
             label={`Download a JSON backup automatically every ${BACKUP_DUE_DAYS} days`}
           />
-        </div>
-        <div className="tool-actions">
-          <button type="button" className="btn btn-outline btn-sm" onClick={handleExportJson}>
-            <Download size={13} aria-hidden="true" />
-            Download JSON backup
-          </button>
         </div>
       </section>
 
@@ -870,9 +768,6 @@ export function ToolsPanel({ onNotify }: { onNotify: (message: string, tone?: To
           <h3 className="ats-card-title" id="tools-share-title">
             Read-only share link
           </h3>
-          <span className="ats-card-meta">
-            <Link2 size={12} aria-hidden="true" /> No server
-          </span>
         </div>
         <p className="ats-card-copy">
           Packs this resume and its layout into the link itself. Anyone with the link can view, print, or import a copy,
@@ -1148,7 +1043,6 @@ export function ToolsPanel({ onNotify }: { onNotify: (message: string, tone?: To
           <h3 className="ats-card-title" id="tools-import-title">
             LinkedIn PDF import
           </h3>
-          <span className="ats-card-meta">Automatic</span>
         </div>
         <p className="ats-card-copy">
           Use Import in the top bar and pick the PDF from LinkedIn&apos;s “Save to PDF” menu. LinkedIn exports are

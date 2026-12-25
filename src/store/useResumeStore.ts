@@ -3,8 +3,11 @@ import { createJSONStorage, persist } from "zustand/middleware";
 import {
   DEFAULT_DESIGN,
   DEFAULT_SECTION_ORDER,
+  FONT_IDS,
+  PAPER_IDS,
   PHOTO_DATA_URL_MAX,
   TEXT_LIMITS,
+  VIEW_IDS,
 } from "@/lib/design";
 import {
   DEFAULT_APP_ACCENT,
@@ -28,7 +31,9 @@ import type {
   DesignSettings,
   EducationItem,
   ExperienceItem,
+  FontId,
   MetricItem,
+  PaperSize,
   Profile,
   ProfileLink,
   ProjectItem,
@@ -39,10 +44,26 @@ import type {
   SkillCategory,
   SkillItem,
   SnapshotDraft,
+  ViewMode,
 } from "@/types/resume";
 
 const MAX_VARIANTS = 50;
 const MAX_DRAFTS = 60;
+
+/** Secondary localStorage key read as a fallback so older/newer versioned data still opens. */
+const FALLBACK_STORAGE_KEY = "aether-cv-v2";
+
+function parseViewMode(value: unknown, fallback: ViewMode): ViewMode {
+  return typeof value === "string" && (VIEW_IDS as string[]).includes(value) ? (value as ViewMode) : fallback;
+}
+
+function parseFontId(value: unknown, fallback: FontId): FontId {
+  return typeof value === "string" && (FONT_IDS as string[]).includes(value) ? (value as FontId) : fallback;
+}
+
+function parsePaperSize(value: unknown, fallback: PaperSize): PaperSize {
+  return typeof value === "string" && (PAPER_IDS as string[]).includes(value) ? (value as PaperSize) : fallback;
+}
 
 function nowIso(): string {
   return new Date().toISOString();
@@ -123,6 +144,20 @@ export interface ResumeState extends ResumeSnapshot {
   setDesign: (patch: Partial<DesignSettings>) => void;
   resetDesign: () => void;
   setTargetJD: (text: string) => void;
+
+  /* ---- Onboarding (persisted in the versioned store schema) ---- */
+  /** True once the guided onboarding wizard was finished or skipped. */
+  onboardingCompleted: boolean;
+  setOnboardingCompleted: (completed: boolean) => void;
+  /** Template picked on the onboarding Template step (mirrors design.template). */
+  selectedTemplateId: ViewMode;
+  setSelectedTemplate: (id: ViewMode) => void;
+  /** Typeface picked on the onboarding Typography step (mirrors design.fontFamily). */
+  selectedFontId: FontId;
+  setSelectedFont: (id: FontId) => void;
+  /** Paper size picked on the onboarding Starter step (mirrors design.paperSize). */
+  paperSize: PaperSize;
+  setPaperSize: (size: PaperSize) => void;
 
   /** App appearance: light (daylight paper glass, default) | black (OLED). A local preference, not part of the resume snapshot. */
   themeMode: AppThemeMode;
@@ -253,6 +288,10 @@ export const useResumeStore = create<ResumeState>()(
       themeMode: DEFAULT_APP_THEME,
       appAccent: DEFAULT_APP_ACCENT,
       motionPref: DEFAULT_APP_MOTION_PREF,
+      onboardingCompleted: false,
+      selectedTemplateId: bootSnapshot.design.template,
+      selectedFontId: bootSnapshot.design.fontFamily,
+      paperSize: bootSnapshot.design.paperSize,
       variants: [],
       activeVariantId: null,
       snapshots: [],
@@ -611,11 +650,45 @@ export const useResumeStore = create<ResumeState>()(
         }),
 
       setDesign: (patch) =>
-        set((state) => ({ design: { ...state.design, ...patch } })),
+        set((state) => {
+          const design = { ...state.design, ...patch };
+          return {
+            design,
+            selectedTemplateId: design.template,
+            selectedFontId: design.fontFamily,
+            paperSize: design.paperSize,
+          };
+        }),
 
-      resetDesign: () => set({ design: { ...DEFAULT_DESIGN } }),
+      resetDesign: () =>
+        set({
+          design: { ...DEFAULT_DESIGN },
+          selectedTemplateId: DEFAULT_DESIGN.template,
+          selectedFontId: DEFAULT_DESIGN.fontFamily,
+          paperSize: DEFAULT_DESIGN.paperSize,
+        }),
 
       setTargetJD: (text) => set({ targetJD: text.slice(0, TEXT_LIMITS.jd) }),
+
+      setOnboardingCompleted: (completed) => set({ onboardingCompleted: completed }),
+
+      setSelectedTemplate: (id) =>
+        set((state) => {
+          const template = parseViewMode(id, state.design.template);
+          return { selectedTemplateId: template, design: { ...state.design, template } };
+        }),
+
+      setSelectedFont: (id) =>
+        set((state) => {
+          const fontFamily = parseFontId(id, state.design.fontFamily);
+          return { selectedFontId: fontFamily, design: { ...state.design, fontFamily } };
+        }),
+
+      setPaperSize: (size) =>
+        set((state) => {
+          const paperSize = parsePaperSize(size, state.design.paperSize);
+          return { paperSize, design: { ...state.design, paperSize } };
+        }),
 
       setThemeMode: (mode) => set({ themeMode: parseAppTheme(mode) }),
 
@@ -628,6 +701,9 @@ export const useResumeStore = create<ResumeState>()(
           data: { ...createSampleSnapshot().data },
           targetJD: SAMPLE_JOB_DESCRIPTION,
           design: state.design,
+          selectedTemplateId: state.design.template,
+          selectedFontId: state.design.fontFamily,
+          paperSize: state.design.paperSize,
           activeVariantId: null,
         })),
 
@@ -636,6 +712,9 @@ export const useResumeStore = create<ResumeState>()(
           data: { ...createEmptyData(), sectionOrder: [...DEFAULT_SECTION_ORDER] },
           targetJD: "",
           design: state.design,
+          selectedTemplateId: state.design.template,
+          selectedFontId: state.design.fontFamily,
+          paperSize: state.design.paperSize,
           coverLetter: "",
           activeVariantId: null,
         })),
@@ -645,6 +724,9 @@ export const useResumeStore = create<ResumeState>()(
           data: snapshot.data,
           design: snapshot.design,
           targetJD: snapshot.targetJD,
+          selectedTemplateId: snapshot.design.template,
+          selectedFontId: snapshot.design.fontFamily,
+          paperSize: snapshot.design.paperSize,
           activeVariantId: null,
         }),
 
@@ -684,10 +766,14 @@ export const useResumeStore = create<ResumeState>()(
         set((state) => {
           const variant = state.variants.find((item) => item.id === id);
           if (!variant) return state;
+          const design = structuredClone(variant.snapshot.design);
           return {
             data: structuredClone(variant.snapshot.data),
-            design: structuredClone(variant.snapshot.design),
+            design,
             targetJD: variant.snapshot.targetJD,
+            selectedTemplateId: design.template,
+            selectedFontId: design.fontFamily,
+            paperSize: design.paperSize,
             activeVariantId: id,
           };
         }),
@@ -726,10 +812,14 @@ export const useResumeStore = create<ResumeState>()(
         set((state) => {
           const draft = state.snapshots.find((item) => item.id === id);
           if (!draft) return state;
+          const design = structuredClone(draft.snapshot.design);
           return {
             data: structuredClone(draft.snapshot.data),
-            design: structuredClone(draft.snapshot.design),
+            design,
             targetJD: draft.snapshot.targetJD,
+            selectedTemplateId: design.template,
+            selectedFontId: design.fontFamily,
+            paperSize: design.paperSize,
           };
         }),
 
@@ -806,6 +896,9 @@ export const useResumeStore = create<ResumeState>()(
           data: previous.data,
           design: previous.design,
           targetJD: previous.targetJD,
+          selectedTemplateId: previous.design.template,
+          selectedFontId: previous.design.fontFamily,
+          paperSize: previous.design.paperSize,
           past: state.past.slice(0, -1),
           future: [...state.future.slice(-(HISTORY_LIMIT - 1)), current],
         });
@@ -823,6 +916,9 @@ export const useResumeStore = create<ResumeState>()(
           data: next.data,
           design: next.design,
           targetJD: next.targetJD,
+          selectedTemplateId: next.design.template,
+          selectedFontId: next.design.fontFamily,
+          paperSize: next.design.paperSize,
           past: [...state.past.slice(-(HISTORY_LIMIT - 1)), current],
           future: state.future.slice(0, -1),
         });
@@ -832,9 +928,27 @@ export const useResumeStore = create<ResumeState>()(
       };
     },
     {
+      // The storage key stays "aether-cv-v1" (existing visits and the boot script read it),
+      // while `version: 2` marks the schema that stores the onboarding fields. Data saved
+      // under the other key ("aether-cv-v2") is read as a fallback so both layouts open.
       name: "aether-cv-v1",
-      version: 1,
-      storage: createJSONStorage(() => localStorage),
+      version: 2,
+      storage: createJSONStorage(() => ({
+        getItem: (name: string) => {
+          try {
+            return localStorage.getItem(name) ?? localStorage.getItem(FALLBACK_STORAGE_KEY);
+          } catch {
+            return null;
+          }
+        },
+        setItem: (name: string, value: string) => {
+          localStorage.setItem(name, value);
+        },
+        removeItem: (name: string) => {
+          localStorage.removeItem(name);
+          localStorage.removeItem(FALLBACK_STORAGE_KEY);
+        },
+      })),
       partialize: (state) => ({
         data: state.data,
         design: state.design,
@@ -842,11 +956,30 @@ export const useResumeStore = create<ResumeState>()(
         themeMode: state.themeMode,
         appAccent: state.appAccent,
         motionPref: state.motionPref,
+        onboardingCompleted: state.onboardingCompleted,
+        selectedTemplateId: state.selectedTemplateId,
+        selectedFontId: state.selectedFontId,
+        paperSize: state.paperSize,
         variants: state.variants,
         activeVariantId: state.activeVariantId,
         snapshots: state.snapshots,
         coverLetter: state.coverLetter,
       }),
+      // Version 1 data came from a visitor who was already inside the studio, so they are
+      // treated as onboarded (no wizard) and their design choices seed the onboarding fields.
+      migrate: (persisted, version) => {
+        if (!persisted || typeof persisted !== "object") return persisted;
+        if (version >= 2) return persisted;
+        const raw = persisted as Record<string, unknown>;
+        const design = raw.design && typeof raw.design === "object" ? (raw.design as Partial<DesignSettings>) : {};
+        return {
+          ...raw,
+          onboardingCompleted: typeof raw.onboardingCompleted === "boolean" ? raw.onboardingCompleted : true,
+          selectedTemplateId: parseViewMode(raw.selectedTemplateId, parseViewMode(design.template, DEFAULT_DESIGN.template)),
+          selectedFontId: parseFontId(raw.selectedFontId, parseFontId(design.fontFamily, DEFAULT_DESIGN.fontFamily)),
+          paperSize: parsePaperSize(raw.paperSize, parsePaperSize(design.paperSize, DEFAULT_DESIGN.paperSize)),
+        } as never;
+      },
       merge: (persisted, current) => {
         try {
           if (!persisted || typeof persisted !== "object" || !("data" in persisted)) {
@@ -856,6 +989,10 @@ export const useResumeStore = create<ResumeState>()(
             themeMode?: unknown;
             appAccent?: unknown;
             motionPref?: unknown;
+            onboardingCompleted?: unknown;
+            selectedTemplateId?: unknown;
+            selectedFontId?: unknown;
+            paperSize?: unknown;
             variants?: unknown;
             activeVariantId?: unknown;
             snapshots?: unknown;
@@ -866,6 +1003,17 @@ export const useResumeStore = create<ResumeState>()(
             design: raw.design,
             targetJD: raw.targetJD,
           });
+          // Onboarding fields: missing values in a stored snapshot seed from its design,
+          // and a stored snapshot that predates onboarding counts as completed.
+          const selectedTemplateId = parseViewMode(raw.selectedTemplateId, parsed.design.template);
+          const selectedFontId = parseFontId(raw.selectedFontId, parsed.design.fontFamily);
+          const paperSize = parsePaperSize(raw.paperSize, parsed.design.paperSize);
+          const design: DesignSettings = {
+            ...parsed.design,
+            template: selectedTemplateId,
+            fontFamily: selectedFontId,
+            paperSize,
+          };
           // App theme and accent are workspace preferences: unknown or missing values fall back
           // to the defaults (Light, Sky); a retired "night"/"dark" theme lands on Light.
           const variants = parseSavedList<ResumeVariant>(raw.variants, MAX_VARIANTS, "variant");
@@ -876,9 +1024,15 @@ export const useResumeStore = create<ResumeState>()(
           return {
             ...current,
             ...parsed,
+            design,
             themeMode: parseAppTheme(raw.themeMode),
             appAccent: parseAppAccent(raw.appAccent),
             motionPref: parseAppMotionPref(raw.motionPref),
+            onboardingCompleted:
+              typeof raw.onboardingCompleted === "boolean" ? raw.onboardingCompleted : true,
+            selectedTemplateId,
+            selectedFontId,
+            paperSize,
             variants,
             activeVariantId,
             snapshots: parseSavedList<SnapshotDraft>(raw.snapshots, MAX_DRAFTS, "draft"),

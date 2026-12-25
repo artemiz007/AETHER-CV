@@ -395,7 +395,8 @@ export const DEFAULT_DESIGN: DesignSettings = {
   sectionScales: {},
   photoShape: "circle",
   photoSize: "md",
-  printLayout: "editorial",
+  // Print matches the preview (layout, paper theme, section numbers) unless the user picks ATS Editorial.
+  printLayout: "current",
   breakBefore: [],
   keepTogether: [],
 };

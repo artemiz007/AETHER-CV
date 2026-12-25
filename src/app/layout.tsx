@@ -1,15 +1,6 @@
 import type { Metadata, Viewport } from "next";
-import {
-  Fraunces,
-  IBM_Plex_Sans,
-  Inter,
-  JetBrains_Mono,
-  Lora,
-  Manrope,
-  Source_Serif_4,
-  Space_Grotesk,
-} from "next/font/google";
 import { STORE_STORAGE_KEY } from "@/lib/appTheme";
+import "./fonts.css";
 import "./globals.css";
 import "./resume.css";
 
@@ -29,56 +20,7 @@ const basePath = (process.env.NEXT_PUBLIC_BASE_PATH || "").replace(/\/$/, "");
  * keyed on html[data-motion="reduce"]; ResumeStudio writes "full"/"reduce"
  * after mount as the source of truth.
  */
-const themeBootScript = `(function(){try{var s={};var raw=localStorage.getItem(${JSON.stringify(STORE_STORAGE_KEY)});if(raw){s=JSON.parse(raw).state||{};if(s.themeMode==="black"){document.documentElement.dataset.theme="black";}if(/^(violet|emerald|amber|rose)$/.test(s.appAccent)){document.documentElement.dataset.accent=s.appAccent;}}var pref=s.motionPref==="full"||s.motionPref==="reduced"?s.motionPref:"auto";var reduce=false;try{if(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches)reduce=true;}catch(e){}if(!reduce){if(pref==="reduced"){reduce=true;}else if(pref==="auto"){var n=window.navigator||{};var c=n.connection||{};var cores=n.hardwareConcurrency||0;var mem=n.deviceMemory||0;if(c.saveData||(cores>0&&cores<=2)||(mem>0&&mem<=2)||(cores>0&&mem>0&&cores<=4&&mem<=4)){reduce=true;}}}if(reduce){document.documentElement.dataset.motion="reduce";}}catch(e){}})();`;
-
-const display = Space_Grotesk({
-  subsets: ["latin"],
-  variable: "--font-display",
-  display: "swap",
-});
-
-const sans = Inter({
-  subsets: ["latin"],
-  variable: "--font-inter",
-  display: "swap",
-});
-
-const mono = JetBrains_Mono({
-  subsets: ["latin"],
-  variable: "--font-mono",
-  display: "swap",
-});
-
-const manrope = Manrope({
-  subsets: ["latin"],
-  variable: "--font-manrope",
-  display: "swap",
-});
-
-const lora = Lora({
-  subsets: ["latin"],
-  variable: "--font-lora",
-  display: "swap",
-});
-
-const plex = IBM_Plex_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-plex",
-  display: "swap",
-});
-
-const sourceSerif = Source_Serif_4({
-  subsets: ["latin"],
-  variable: "--font-source-serif",
-  display: "swap",
-});
-
-const fraunces = Fraunces({
-  subsets: ["latin"],
-  variable: "--font-fraunces",
-  display: "swap",
-});
+const themeBootScript = `(function(){try{var s={};var raw=localStorage.getItem(${JSON.stringify(STORE_STORAGE_KEY)})||localStorage.getItem("aether-cv-v2");if(raw){s=JSON.parse(raw).state||{};if(s.themeMode==="black"){document.documentElement.dataset.theme="black";}if(/^(violet|emerald|amber|rose)$/.test(s.appAccent)){document.documentElement.dataset.accent=s.appAccent;}}var pref=s.motionPref==="full"||s.motionPref==="reduced"?s.motionPref:"auto";var reduce=false;try{if(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches)reduce=true;}catch(e){}if(!reduce){if(pref==="reduced"){reduce=true;}else if(pref==="auto"){var n=window.navigator||{};var c=n.connection||{};var cores=n.hardwareConcurrency||0;var mem=n.deviceMemory||0;if(c.saveData||(cores>0&&cores<=2)||(mem>0&&mem<=2)||(cores>0&&mem>0&&cores<=4&&mem<=4)){reduce=true;}}}if(reduce){document.documentElement.dataset.motion="reduce";}}catch(e){}})();`;
 
 export const metadata: Metadata = {
   title: "AETHER // CV — Resume Studio",
@@ -119,7 +61,6 @@ export default function RootLayout({
     <html
       lang="en"
       data-theme="light"
-      className={`${display.variable} ${sans.variable} ${mono.variable} ${manrope.variable} ${lora.variable} ${plex.variable} ${sourceSerif.variable} ${fraunces.variable}`}
       suppressHydrationWarning
     >
       <head>

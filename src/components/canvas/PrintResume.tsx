@@ -4,6 +4,7 @@ import type { CSSProperties } from "react";
 import { PAPER_OPTIONS, accentCssVars, designCssVars, sectionColorCssVars } from "@/lib/design";
 import type { DesignSettings, ResumeData } from "@/types/resume";
 import { BRAND_FOOT_SVG } from "./BrandFoot";
+import { CoverLetterSheet } from "./CoverLetterSheet";
 import { AtelierView } from "./views/AtelierView";
 import { ChronicleView } from "./views/ChronicleView";
 import { ExecutiveView } from "./views/ExecutiveView";
@@ -18,11 +19,11 @@ const PRINT_MARK_URL = `url("data:image/svg+xml,${encodeURIComponent(BRAND_FOOT_
 /**
  * Print-only document.
  *
- * `printLayout: "editorial"` (default) keeps the crisp single-column Editorial
- * view on light paper so the PDF is ATS-friendly, while the user's typography,
- * density and accent are honoured on paper too.
+ * `printLayout: "current"` (default) prints exactly what the preview shows: the
+ * selected view, paper theme, section numbers, typography, density and accent.
  *
- * `printLayout: "current"` prints the layout and paper theme shown on screen.
+ * `printLayout: "editorial"` is the optional ATS print mode: the crisp flat
+ * single-column Editorial view on white paper, with no section numbers.
  *
  * Per-section page rules (`breakBefore`, `keepTogether`) are emitted as print
  * CSS targeting `[data-section]` in every layout.
@@ -30,9 +31,11 @@ const PRINT_MARK_URL = `url("data:image/svg+xml,${encodeURIComponent(BRAND_FOOT_
 export function PrintResume({
   data,
   design,
+  coverLetter = "",
 }: {
   data: ResumeData;
   design: DesignSettings;
+  coverLetter?: string;
 }) {
   const paper = PAPER_OPTIONS[design.paperSize];
   const current = design.printLayout === "current";
@@ -75,7 +78,14 @@ export function PrintResume({
       >
         <div className="resume-sheet-content">
           {view === "editorial" ? (
-            <ExecutiveView data={data} mode="print" showMetrics={design.showMetrics} />
+            <ExecutiveView
+              data={data}
+              mode="print"
+              showMetrics={design.showMetrics}
+              photoShape={design.photoShape}
+              photoSize={design.photoSize}
+              showIndex={current}
+            />
           ) : null}
           {view === "chronicle" ? (
             <ChronicleView
@@ -127,6 +137,9 @@ export function PrintResume({
           ) : null}
         </div>
       </article>
+      {coverLetter.trim() ? (
+        <CoverLetterSheet letter={coverLetter} data={data} design={design} mode="print" />
+      ) : null}
     </div>
   );
 }

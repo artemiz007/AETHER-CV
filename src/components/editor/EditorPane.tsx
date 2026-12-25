@@ -18,7 +18,6 @@ import {
   EyeOff,
   GripVertical,
   Palette,
-  RefreshCw,
   Rows3,
   ShieldCheck,
   Trash2,
@@ -117,7 +116,6 @@ export function EditorPane({
   onTabChange,
   report,
   onOpenEnhancer,
-  onLoadSample,
   onRequestClear,
   onNotify,
   activeSection,
@@ -128,7 +126,6 @@ export function EditorPane({
   onTabChange: (tab: EditorTab) => void;
   report: AtsReport;
   onOpenEnhancer: (request: EnhanceRequest) => void;
-  onLoadSample: () => void;
   onRequestClear: () => void;
   onNotify: (message: string, tone?: ToastTone) => void;
   /** Section highlighted on the live preview (owned by the workspace). */
@@ -644,7 +641,7 @@ export function EditorPane({
       <footer className="editor-footer">
         <span className="local-status" title="Changes are saved in this browser automatically">
           <span className="local-dot" aria-hidden="true" />
-          Saved locally
+          <span className="local-status-text">Saved locally</span>
         </span>
         <div className="footer-actions">
           <motion.button
@@ -661,23 +658,14 @@ export function EditorPane({
           </motion.button>
           <motion.button
             type="button"
-            className="btn btn-ghost btn-sm"
-            onClick={onLoadSample}
-            whileTap={TAP}
-            transition={DETENTS.transition}
-          >
-            <RefreshCw size={13} aria-hidden="true" />
-            Load sample
-          </motion.button>
-          <motion.button
-            type="button"
             className="btn btn-ghost btn-sm footer-danger"
             onClick={onRequestClear}
             whileTap={TAP}
             transition={DETENTS.transition}
+            title="Reset workspace (asks for confirmation)"
           >
             <Trash2 size={13} aria-hidden="true" />
-            Clear all
+            Reset workspace
           </motion.button>
         </div>
       </footer>

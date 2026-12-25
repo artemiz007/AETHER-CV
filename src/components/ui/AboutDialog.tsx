@@ -14,11 +14,12 @@ const FEATURES = [
   "Section colour controls: match the accent, pick a separate colour for section titles, or use ink, with an optional tinted headings band",
   "Rearrange sections by dragging a section header in the Content tab, or with the up and down buttons",
   "Profile photo with a built-in cropper: drag to pan, zoom, rotate 90°, and choose circle, rounded, or square framing",
-  "Typography controls: six typefaces, text size, line spacing, and independent size for every section, with px read-outs",
+  "Typography controls: nine typefaces, text size, line spacing, and independent size for every section, with px read-outs",
   "Five paper themes, six accents, three density presets, and A4 or US Letter stock",
   "Client-side ATS analyzer, Perfect CV checklist, keyword matching against a target job description, and bullet rewriter suggestions",
-  "JSON backups plus PDF, Word (.docx), and text import — extracted in the browser",
-  "Print / Save PDF output with an ATS-friendly Editorial layout",
+  "Guided onboarding wizard: welcome, template, typography, starter data, then the editor",
+  "JSON backups plus PDF, Word (.docx), text, HTML and image OCR import — processed in the browser",
+  "One Export menu with PDF, Word, HTML, Markdown, text and JSON backup, with an ATS-friendly print layout",
   "Optional AI bullet rewrites and cover letters with your own API key, plus a step-by-step setup guide in Tools",
 ];
 
@@ -63,7 +64,7 @@ export function AboutDialog({
             }}
           >
             <RotateCcw size={14} aria-hidden="true" />
-            Replay intro
+            Replay welcome
           </button>
           <a
             className="btn btn-primary"

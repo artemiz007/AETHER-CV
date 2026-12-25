@@ -1,3 +1,4 @@
+import { copyFileSync, writeFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 
 const VIEW_IDS = ["editorial", "chronicle", "matrix", "spotlight", "ledger", "meridian", "atelier"];
@@ -48,9 +49,10 @@ test("exports a JSON backup and remembers the backup date", async ({ page }) => 
   const errors = collectErrors(page);
   await openStudio(page);
 
+  await page.locator(".top-export-btn").click();
   const [download] = await Promise.all([
     page.waitForEvent("download"),
-    page.locator('.top-actions button[aria-label="Export resume as JSON"]').click(),
+    page.getByRole("menuitem", { name: /JSON backup/i }).click(),
   ]);
   expect(download.suggestedFilename()).toMatch(/^aether-cv-.*\.json$/);
 
@@ -259,6 +261,78 @@ test("printed CV has only the Aether mark and name in the bottom right margin", 
   expect(errors).toEqual([]);
 });
 
+test("cover letter follows the CV in the preview and in print", async ({ page }) => {
+  const errors = collectErrors(page);
+  await openStudio(page);
+
+  await page.locator("#editor-tab-tools").click();
+  await page.getByRole("button", { name: /Local draft/i }).click();
+
+  // The preview shows a second sheet under the CV, in the CV's style and with the same brand footer.
+  const cover = page.locator(".cover-preview-sheet .cover-sheet");
+  await expect(cover).toBeVisible();
+  await expect(cover).toContainText("Dear Hiring Manager");
+  await expect(cover).toHaveClass(/resume-sheet/);
+  await expect(cover.locator(".rv-brand-foot")).toContainText("AETHER // CV");
+
+  // The print document has the same letter after the CV, and it starts on a new page.
+  const printCover = page.locator(".print-document .cover-sheet");
+  await expect(printCover).toHaveCount(1);
+  await expect(printCover).toContainText("Dear Hiring Manager");
+  expect(await printCover.evaluate((el) => getComputedStyle(el).breakBefore)).toBe("page");
+  expect(errors).toEqual([]);
+});
+
+test("print layout follows the preview after a theme, font or view change", async ({ page }) => {
+  const errors = collectErrors(page);
+  await openStudio(page);
+
+  const live = page.locator(".resume-sheet:not(.print-resume)");
+  const print = page.locator(".print-document .resume-sheet");
+  const printClass = async () => (await print.getAttribute("class")) ?? "";
+
+  // Match preview is the default: the printed sheet carries the live view, theme and font classes.
+  const withoutPrintFlag = (cls: string) => cls.replace(/\bprint-resume\b/, "").replace(/\s+/g, " ").trim();
+  expect(withoutPrintFlag(await printClass())).toBe(withoutPrintFlag((await live.getAttribute("class")) ?? ""));
+  expect(await printClass()).toContain("print-resume");
+
+  // Spotlight + Archive + Fraunces: the print copy must keep every motion-animated block visible.
+  await page.locator(".view-switch-btn", { hasText: "Spotlight" }).click();
+  await page.locator("#editor-tab-style").click();
+  await page.locator(".theme-choice", { hasText: /Archive/i }).first().click();
+  await page.getByRole("button", { name: /^Fraunces:/ }).click();
+  await expect(print).toHaveClass(/sheet-view-spotlight/);
+  await expect(print).toHaveClass(/theme-archive/);
+  await expect(print).toHaveClass(/font-fraunces/);
+
+  const spot = await page.evaluate(() => {
+    const doc = document.querySelector(".print-document") as HTMLElement;
+    const roles = Array.from(doc.querySelectorAll<HTMLElement>(".sp-role, .resume-pill"));
+    const spotGrid = doc.querySelector<HTMLElement>(".rv-spot");
+    return {
+      blocks: roles.length,
+      hidden: roles.filter((el) => getComputedStyle(el).opacity !== "1").length,
+      roleText: doc.querySelector(".sp-roles")?.textContent ?? "",
+      spotMargin: spotGrid ? getComputedStyle(spotGrid).marginLeft : "",
+      spotDisplay: spotGrid ? getComputedStyle(spotGrid).display : "",
+    };
+  });
+  expect(spot.blocks).toBeGreaterThan(4);
+  expect(spot.hidden).toBe(0);
+  expect(spot.roleText.length).toBeGreaterThan(80);
+  expect(spot.spotMargin).toBe("0px");
+  expect(spot.spotDisplay).toBe("table");
+
+  // ATS Editorial still prints the flat single-column crisp sheet; Match preview returns to the view.
+  await page.getByRole("button", { name: /ATS Editorial/i }).click();
+  await expect(print).toHaveClass(/sheet-view-editorial/);
+  await expect(print).toHaveClass(/theme-crisp/);
+  await page.getByRole("button", { name: /Match preview/i }).click();
+  await expect(print).toHaveClass(/sheet-view-spotlight/);
+  await expect(print).toHaveClass(/theme-archive/);
+  expect(errors).toEqual([]);
+});
+
 test("share preview shows a scannable QR code", async ({ page }) => {
   const errors = collectErrors(page);
   await openStudio(page);
@@ -293,17 +367,13 @@ test("backup reminder card, auto-backup switch and backup-first option before Cl
   const auto = await page.evaluate(() => JSON.parse(window.localStorage.getItem("aether-cv-backup-v1") || "{}").auto);
   expect(auto).toBe(true);
 
-  const [download] = await Promise.all([
-    page.waitForEvent("download"),
-    backupCard.getByRole("button", { name: /Download JSON backup/i }).click(),
-  ]);
-  expect(download.suggestedFilename()).toMatch(/\.json$/);
-  await expect(backupCard.locator(".backup-status")).not.toHaveClass(/is-due/);
+  // The backup card no longer repeats the export button; Export is the single source.
+  await expect(backupCard.getByRole("button", { name: /Download JSON backup/i })).toHaveCount(0);
 
-  // Clear all offers a backup first and stays open after downloading one.
+  // Reset workspace offers a backup first and stays open after downloading one.
   await page.locator("#editor-tab-content").click();
-  await page.getByRole("button", { name: /^Clear all$/i }).click();
-  const dialog = page.getByRole("dialog", { name: /Clear every section/i });
+  await page.getByRole("button", { name: /^Reset workspace$/i }).click();
+  const dialog = page.getByRole("dialog", { name: /Reset workspace/i });
   await expect(dialog).toBeVisible();
   const [backupFirst] = await Promise.all([
     page.waitForEvent("download"),
@@ -313,6 +383,170 @@ test("backup reminder card, auto-backup switch and backup-first option before Cl
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: /Keep my resume/i }).click();
   await expect(dialog).toBeHidden();
+  await page.locator("#editor-tab-tools").click();
+  const refreshedBackup = page.locator('section[aria-labelledby="tools-backup-title"]');
+  await expect(refreshedBackup.locator(".backup-status")).not.toHaveClass(/is-due/);
+  expect(errors).toEqual([]);
+});
+
+async function pdfText(pdf: Buffer): Promise<{ pages: number; text: string; width: number; height: number }> {
+  const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  const doc = await pdfjs.getDocument({ data: new Uint8Array(pdf), useSystemFonts: true, isEvalSupported: false })
+    .promise;
+  const parts: string[] = [];
+  for (let pageNumber = 1; pageNumber <= doc.numPages; pageNumber += 1) {
+    const page = await doc.getPage(pageNumber);
+    const content = await page.getTextContent();
+    parts.push(content.items.map((item) => ("str" in item ? item.str : "")).join(" "));
+  }
+  const viewport = (await doc.getPage(1)).getViewport({ scale: 1 });
+  const result = {
+    pages: doc.numPages,
+    text: parts.join("\n").replace(/\s+/g, " "),
+    width: Math.round(viewport.width),
+    height: Math.round(viewport.height),
+  };
+  await doc.destroy();
+  return result;
+}
+
+test("prints the CV to PDF with only the brand footer and selectable text", async ({ page }) => {
+  const errors = collectErrors(page);
+  await openStudio(page);
+
+  // Export > PDF calls the browser print flow.
+  await page.evaluate(() => {
+    (window as unknown as { __printed?: number }).__printed = 0;
+    window.print = () => {
+      (window as unknown as { __printed?: number }).__printed = (window as unknown as { __printed?: number }).__printed! + 1;
+    };
+  });
+  await page.locator(".top-export-btn").click();
+  await page.getByRole("menuitem", { name: /PDF/i }).click();
+  expect(await page.evaluate(() => (window as unknown as { __printed?: number }).__printed)).toBe(1);
+
+  // Real Chromium PDF with browser headers/footers enabled: the @page margin boxes suppress them.
+  const pdf = await page.pdf({ printBackground: true, preferCSSPageSize: true, displayHeaderFooter: true });
+  const result = await pdfText(pdf);
+  expect(result.pages).toBeGreaterThanOrEqual(1);
+  expect(result.width).toBe(595);
+  expect(result.height).toBe(842);
+  expect(result.text).toContain("Maya Chen");
+  expect(result.text).toMatch(/Experience/i);
+  expect(result.text).toContain("AETHER // CV");
+  expect(result.text).not.toContain("127.0.0.1");
+  expect(result.text).not.toMatch(/https?:\/\//);
+  expect(result.text).not.toMatch(/\b\d+\s*\/\s*\d+\b/);
+
+  // In print media only the print document is shown; the studio chrome is hidden.
+  await page.emulateMedia({ media: "print" });
+  await expect(page.locator(".print-document")).toBeVisible();
+  await expect(page.locator(".app-shell")).toBeHidden();
+  await page.emulateMedia({ media: null });
+  expect(errors).toEqual([]);
+});
+
+test("uploads a Word export and a printed PDF through the import review", async ({ page }, testInfo) => {
+  const errors = collectErrors(page);
+  await openStudio(page);
+
+  // Export the CV as Word, then import that exact .docx file again.
+  await page.locator(".top-export-btn").click();
+  const [docxDownload] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("menuitem", { name: /Word/i }).click(),
+  ]);
+  expect(docxDownload.suggestedFilename()).toMatch(/\.docx$/);
+  const docxPath = await docxDownload.path();
+  expect(docxPath).toBeTruthy();
+  // Keep the .docx extension: the import detector reads the file name.
+  const docxFixture = testInfo.outputPath("resume-export.docx");
+  copyFileSync(docxPath!, docxFixture);
+
+  await page.setInputFiles("#topbar-import-input", docxFixture);
+  const preview = page.locator(".modal-backdrop");
+  await expect(preview.locator(".import-name")).toHaveText("Maya Chen");
+  await expect(preview.locator(".import-role").first()).toBeVisible();
+  expect(Number(await preview.locator(".import-stat-value").first().innerText())).toBeGreaterThan(0);
+  await expect(preview.locator(".import-chip").first()).toBeVisible();
+  await preview.getByRole("button", { name: /Replace resume with this data/i }).click();
+  await expect(preview).toBeHidden();
+  await expect(page.locator(".resume-sheet:not(.print-resume)")).toContainText("Maya Chen");
+
+  // Replacing the CV drops the old CV's target job, so no old job-keyword chips hang around.
+  const jdAfterImport = await page.evaluate(
+    () => JSON.parse(window.localStorage.getItem("aether-cv-v1") || "{}").state.targetJD as string,
+  );
+  expect(jdAfterImport).toBe("");
+  await page.locator("#section-trigger-experience").click();
+  await expect(page.locator("#section-panel-experience")).toBeVisible();
+  await expect(page.locator(".bullet-keywords")).toHaveCount(0);
+  await page.locator("#section-trigger-experience").click();
+
+  // Print the CV to PDF, then upload that PDF: pdf.js reads its text locally.
+  const pdf = await page.pdf({ printBackground: true, preferCSSPageSize: true });
+  const pdfPath = testInfo.outputPath("resume-print.pdf");
+  writeFileSync(pdfPath, pdf);
+  await page.setInputFiles("#topbar-import-input", pdfPath);
+  await expect(preview.locator(".import-name")).toHaveText("Maya Chen");
+  await expect(preview.locator(".import-role").first()).toBeVisible();
+  expect(Number(await preview.locator(".import-stat-value").first().innerText())).toBeGreaterThan(0);
+  await preview.getByRole("button", { name: /Replace resume with this data/i }).click();
+  await expect(preview).toBeHidden();
+  await expect(page.locator(".resume-sheet:not(.print-resume)")).toContainText("Maya Chen");
+  expect(errors).toEqual([]);
+});
+
+test("reads a resume image with local OCR and makes no third-party requests", async ({ page, browser, context }, testInfo) => {
+  const errors = collectErrors(page);
+
+  // Render a clean, high-contrast resume scan to upload.
+  const fixture = await browser.newPage({ viewport: { width: 1100, height: 780 }, deviceScaleFactor: 1 });
+  await fixture.setContent(`<!doctype html><html><body style="margin:0;background:#fff;color:#111;">
+    <div style="padding:52px 64px;font-family:Arial,Helvetica,sans-serif;font-size:29px;line-height:1.55;">
+      <div style="font-size:44px;font-weight:700;margin-bottom:6px;">Maya Chen</div>
+      <div style="font-size:31px;margin-bottom:6px;">Senior Product Engineer</div>
+      <div style="margin-bottom:26px;">maya.chen@example.dev | +1 (415) 555-0148</div>
+      <div style="font-size:31px;font-weight:700;margin-bottom:8px;">EXPERIENCE</div>
+      <div style="font-weight:700;">Senior Product Engineer, Northwind Labs</div>
+      <div style="margin-bottom:8px;">2021 - Present</div>
+      <div>Led the checkout rebuild in TypeScript and React.</div>
+      <div style="margin-bottom:24px;">Architected the ledger service in Go and Kafka.</div>
+      <div style="font-size:31px;font-weight:700;margin-bottom:8px;">SKILLS</div>
+      <div>TypeScript, Go, React, AWS, Kubernetes</div>
+    </div>
+  </body></html>`);
+  const imagePath = testInfo.outputPath("resume-scan.png");
+  await fixture.screenshot({ path: imagePath });
+  await fixture.close();
+
+  // Block everything that is not this local site, so OCR can only succeed with local assets.
+  const external: string[] = [];
+  const ocrAssets: string[] = [];
+  context.on("request", (request) => {
+    const url = new URL(request.url());
+    if (url.hostname === "127.0.0.1") ocrAssets.push(url.pathname);
+    else external.push(url.href);
+  });
+  await context.route("**/*", async (route) => {
+    const url = new URL(route.request().url());
+    if (url.hostname === "127.0.0.1") await route.continue();
+    else await route.abort();
+  });
+
+  await openStudio(page);
+  await page.setInputFiles("#topbar-import-input", imagePath);
+  const preview = page.locator(".modal-backdrop");
+  await expect(preview.locator(".import-name")).toContainText(/Maya Chen/i, { timeout: 60_000 });
+  await expect(preview.locator(".import-role").first()).toBeVisible();
+  await expect(preview).toContainText(/EXPERIENCE|Experience/i);
+  expect(external).toEqual([]);
+  expect(ocrAssets).toContain("/tesseract/worker.min.js");
+  expect(ocrAssets.some((path) => path.endsWith(".wasm.js"))).toBe(true);
+  expect(ocrAssets).toContain("/tesseract/eng.traineddata.gz");
+  await preview.getByRole("button", { name: /Replace resume with this data/i }).click();
+  await expect(preview).toBeHidden();
+  await expect(page.locator(".resume-sheet:not(.print-resume)")).toContainText("Maya Chen");
   expect(errors).toEqual([]);
 });
 

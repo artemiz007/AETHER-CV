@@ -22,6 +22,48 @@ const SECTION_HEADINGS: Record<SectionId, string> = {
   skills: "Skills",
 };
 
+/** Every layout names the sections in its own words (Chronicle "Career trajectory", Matrix "Capability clusters"…). */
+const SECTION_ALIASES: Record<SectionId, string[]> = {
+  summary: ["profile"],
+  metrics: ["impact", "impact ledger", "impact at a glance", "impact metrics"],
+  experience: ["experience", "professional experience", "career trajectory"],
+  projects: ["projects", "selected projects", "selected work"],
+  education: ["education"],
+  skills: ["skills", "core capabilities", "capability clusters", "expertise", "skills & competencies", "capabilities"],
+};
+
+/**
+ * True when a text line is the heading for a section. Tolerates a leading
+ * section number, a trailing meta count ("Experience 4 roles"), headings
+ * whose letters extract spaced out ("P R O F I L E") and multi-column PDFs
+ * where the extractor merges both columns on one line
+ * ("03 E D U C AT I O N 02 E X P E R I E N C E 4 roles").
+ */
+function isSectionHeading(line: string, id: SectionId): boolean {
+  const norm = normalize(line);
+  // Column merges put several numbered headings on one line: test each segment too.
+  const segments = norm.split(/\s+(?=\d{1,2}\s+)/);
+  for (const raw of [norm, ...segments]) {
+    const candidate = raw
+      .replace(/^\d{1,2}\s+/, "")
+      .replace(/\s+\d+\s+(?:roles?|bullets?|skills?|entries|milestones?|capabilities|positions?|signals?|projects?|points?|proof points?)\s*$/, "")
+      .trim();
+    if (!candidate) continue;
+    if (SECTION_ALIASES[id].some((alias) => aliasStartRegex(alias).test(candidate))) return true;
+  }
+  return false;
+}
+
+/** Matches a heading at the start of a line, allowing the letters to extract spaced out. */
+function aliasStartRegex(alias: string): RegExp {
+  const compact = normalize(alias).replace(/[^a-z0-9&]/g, "");
+  const pattern = compact
+    .split("")
+    .map((char) => `${char.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*`)
+    .join("");
+  return new RegExp(`^${pattern}(?=$|[\\s\\d·:&/,.-])`);
+}
+
 function normalize(text: string): string {
   return text.toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/\s+/g, " ");
 }
@@ -95,9 +137,7 @@ export function checkResumeText(text: string, data: ResumeData, showMetrics = tr
   const missingHeadings: string[] = [];
   for (const id of sections) {
     const heading = SECTION_HEADINGS[id];
-    const index = normLines.findIndex(
-      (line) => line === heading.toLowerCase() || line.startsWith(`${heading.toLowerCase()} `),
-    );
+    const index = normLines.findIndex((line) => isSectionHeading(line, id));
     if (index >= 0) positions.push({ id, index });
     else missingHeadings.push(heading);
   }
@@ -157,10 +197,18 @@ export function checkPrintDom(root: ParentNode, data: ResumeData, design: Pick<D
       },
     ];
   }
-  const sections = Array.from(printDocument.querySelectorAll<HTMLElement>(".rv-section[data-section]"));
+  // Every layout marks its section roots with data-section (rv-section, mx-cell, sp-section…).
+  const seenSectionIds = new Set<string>();
+  const sections = Array.from(printDocument.querySelectorAll<HTMLElement>("[data-section]")).filter((element) => {
+    const id = element.dataset.section;
+    if (!id || seenSectionIds.has(id)) return false;
+    seenSectionIds.add(id);
+    return true;
+  });
   const domOrder = sections.map((section) => section.dataset.section as SectionId);
   const expected = expectedSections(data, design.showMetrics);
   const orderMatches = domOrder.length === expected.length && domOrder.every((id, index) => id === expected[index]);
+  const isColumnLayout = Boolean(printDocument.querySelector(".resume-sheet.sheet-view-spotlight"));
   const checks: ExportCheck[] = [
     {
       id: "sections",
@@ -168,16 +216,18 @@ export function checkPrintDom(root: ParentNode, data: ResumeData, design: Pick<D
       ok: orderMatches,
       detail: orderMatches
         ? `Print sections in order: ${domOrder.map((id) => SECTION_HEADINGS[id]).join(" → ")}.`
-        : `Print document section order is ${domOrder.join(", ") || "empty"}; expected ${expected.join(", ")}.`,
+        : `${isColumnLayout ? "This two-column layout prints its sidebar first, so the text reads " : "Print document section order is "}${domOrder.map((id) => SECTION_HEADINGS[id]).join(" → ") || "empty"}; the section order is ${expected.map((id) => SECTION_HEADINGS[id]).join(" → ")}.${isColumnLayout ? " Switch Print layout to ATS Editorial (Style tab) for a strict top-to-bottom order." : ""}`,
     },
   ];
 
-  const headingTexts = sections.map((section) => normalize(section.querySelector(".rv-section-title")?.textContent ?? ""));
+  // Headings differ per layout ("Career trajectory", "Capability clusters"…), so check presence only.
   const headingsMatch =
     sections.length > 0 &&
-    sections.every((section, index) => {
-      const id = section.dataset.section as SectionId;
-      return headingTexts[index].includes(SECTION_HEADINGS[id].toLowerCase());
+    sections.every((section) => {
+      const heading = section.querySelector<HTMLElement>(
+        ".rv-section-title, .mx-label, .lg-sec-title, .mr-sec-title, .at-sec-title, h2, h3",
+      );
+      return normalize(heading?.textContent ?? "").length > 0;
     });
   checks.push({
     id: "print-headings",
@@ -209,17 +259,25 @@ export function checkPrintDom(root: ParentNode, data: ResumeData, design: Pick<D
     .flatMap((exp) => exp.bullets.map((bullet) => bullet.text.trim()))
     .filter(Boolean);
   if (bullets.length > 0) {
+    // Matrix prints at most the two strongest bullets per role by design.
+    const isMatrix = Boolean(printDocument.querySelector(".resume-sheet.sheet-view-matrix"));
+    const expectedBullets = isMatrix
+      ? visibleExperience(data).reduce(
+          (count, exp) => count + Math.min(2, exp.bullets.filter((bullet) => bullet.text.trim()).length),
+          0,
+        )
+      : bullets.length;
     const alnumFlat = alnum(printDocument.textContent ?? "");
     const found = bullets.filter((bullet) => {
       const probe = firstWords(bullet, 5);
       return probe.length > 0 && alnumFlat.includes(probe);
     }).length;
-    const ok = found / bullets.length >= 0.8;
+    const ok = isMatrix ? found >= expectedBullets : found / bullets.length >= 0.8;
     checks.push({
       id: "print-bullets",
-      label: "Every experience bullet is in the print markup",
+      label: isMatrix ? "Printed experience bullets are in the print markup" : "Every experience bullet is in the print markup",
       ok,
-      detail: `${found} of ${bullets.length} bullets were found as selectable text.`,
+      detail: `${found} of ${expectedBullets} bullets were found as selectable text.${isMatrix ? " Matrix shows the two strongest bullets per role." : ""}`,
     });
   }
 

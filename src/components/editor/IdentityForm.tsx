@@ -179,7 +179,9 @@ export function IdentityForm() {
         maxLength={TEXT_LIMITS.medium}
       />
 
-      <div className="form-grid cols-3">
+      {/* Phone and Location need the full half-row: three columns clipped both values
+          ("+1 (415) 555-01", "San Francisco, C") inside the 440px editor pane. */}
+      <div className="form-grid cols-2">
         <TextField
           label="Phone"
           type="tel"
@@ -199,15 +201,16 @@ export function IdentityForm() {
           maxLength={TEXT_LIMITS.short}
           autoComplete="address-level2"
         />
-        <TextField
-          label="Website"
-          value={profile.website}
-          onValueChange={(value) => setProfileField("website", value)}
-          placeholder="yourname.dev"
-          optional
-          maxLength={TEXT_LIMITS.medium}
-        />
       </div>
+
+      <TextField
+        label="Website"
+        value={profile.website}
+        onValueChange={(value) => setProfileField("website", value)}
+        placeholder="yourname.dev"
+        optional
+        maxLength={TEXT_LIMITS.medium}
+      />
 
       <TextField
         label="LinkedIn"

@@ -242,8 +242,8 @@ function renderSectionBody(
   data: ResumeData,
   interactive: boolean,
   mode: "screen" | "print",
+  showIndex: boolean,
 ): ReactNode {
-  const showIndex = mode === "screen";
   const heading = (titleOverride?: string) => (
     <SectionHeading
       index={index}
@@ -305,14 +305,18 @@ export function ExecutiveView({
   showMetrics = true,
   photoShape = "circle",
   photoSize = "md",
+  showIndex,
 }: {
   data: ResumeData;
   mode?: "screen" | "print";
   showMetrics?: boolean;
   photoShape?: PhotoShape;
   photoSize?: PhotoSize;
+  /** Section numbers (01, 02 …). Defaults to on for the live preview and off for ATS print. */
+  showIndex?: boolean;
 }) {
   const interactive = mode === "screen";
+  const showSectionIndex = showIndex ?? mode === "screen";
   const sections = orderedVisibleSections(data, { showMetrics });
   // Highlight the section being edited in the studio; print output has no highlight.
   const { activeSection } = useStudioMotion();
@@ -324,7 +328,7 @@ export function ExecutiveView({
       if (mode === "print" && id === "experience" && visibleExperience(data).length === 0) {
         return null;
       }
-      const content = renderSectionBody(id, index, data, interactive, mode);
+      const content = renderSectionBody(id, index, data, interactive, mode, showSectionIndex);
       return interactive ? (
         <motion.section
           key={id}

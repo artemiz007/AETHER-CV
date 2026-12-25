@@ -34,6 +34,7 @@ import { FIT_PAGES_EVENT } from "@/lib/studioEvents";
 import { clamp, cn } from "@/lib/utils";
 import { useResumeStore } from "@/store/useResumeStore";
 import type { DesignSettings, ResumeData, ViewMode } from "@/types/resume";
+import { CoverLetterSheet } from "./CoverLetterSheet";
 import { FitControls } from "./FitControls";
 import { ResumeSheet } from "./ResumeSheet";
 
@@ -41,6 +42,8 @@ const SPRING = SPRINGS.studio;
 const TAP = DETENTS.press;
 const LIFT = DETENTS.hover;
 const MIN_ZOOM = 0.4;
+/** Auto-fit may go below the manual zoom floor so a 320px phone still shows the whole sheet. */
+const MIN_FIT_ZOOM = 0.25;
 const MAX_ZOOM = 1.6;
 const ZOOM_STEP = 0.1;
 /** Typography morph duration (matches the `.sheet-transform .resume-sheet` transition in resume.css). */
@@ -74,15 +77,22 @@ export function CanvasPane({
   design: DesignSettings;
 }) {
   const setDesign = useResumeStore((state) => state.setDesign);
+  const coverLetter = useResumeStore((state) => state.coverLetter);
   const paper = PAPER_OPTIONS[design.paperSize];
   const stageRef = useRef<HTMLDivElement>(null);
   const sheetHostRef = useRef<HTMLDivElement>(null);
+  const coverHostRef = useRef<HTMLDivElement>(null);
+  const [coverHeight, setCoverHeight] = useState(0);
+  const hasCover = coverLetter.trim().length > 0;
+  /** Gap between the CV sheet and the cover letter sheet in the preview (px). */
+  const COVER_GAP = 24;
   const previousPaperRef = useRef(design.paperSize);
   // True while the sheet follows the pane width (auto fit). A manual zoom turns it off;
   // the Fit button, a breakpoint crossing or a paper change turns it back on.
   const fitFollowRef = useRef(true);
 
   const [viewportWidth, setViewportWidth] = useState(0);
+  const [stagePadding, setStagePadding] = useState(64);
   const [zoom, setZoom] = useState(1);
   const [pageCount, setPageCount] = useState(1);
   const [sheetHeight, setSheetHeight] = useState(paper.height);
@@ -310,6 +320,15 @@ export function CanvasPane({
         window.clearTimeout(settleTimer);
         settleTimer = null;
       }
+      // Measure the real horizontal gutter: the compact 14px gutters only apply at
+      // phone window widths (@media max-width: 720px), while the desktop split can
+      // make the stage narrower than 640px (e.g. 1024px window → 584px stage), so a
+      // stage-width guess overflowed the sheet by the difference.
+      const inner = stage.querySelector<HTMLElement>(".canvas-stage-inner");
+      const innerStyle = inner ? getComputedStyle(inner) : null;
+      setStagePadding(
+        innerStyle ? (parseFloat(innerStyle.paddingLeft) || 0) + (parseFloat(innerStyle.paddingRight) || 0) : 64,
+      );
       setViewportWidth(stage.clientWidth);
     };
     updateWidth();
@@ -324,12 +343,11 @@ export function CanvasPane({
   }, []);
 
   const fitZoom = useMemo(() => {
-    const horizontalPadding = viewportWidth < 640 ? 28 : 64;
     if (viewportWidth <= 0) return 1;
     // Floor, not round: rounding up can make the fitted sheet a few pixels wider than
     // the pane, which adds a horizontal scrollbar on narrow screens.
-    return clamp(Math.floor(((viewportWidth - horizontalPadding) / paper.width) * 100) / 100, MIN_ZOOM, 1);
-  }, [paper.width, viewportWidth]);
+    return clamp(Math.floor(((viewportWidth - stagePadding) / paper.width) * 100) / 100, MIN_FIT_ZOOM, 1);
+  }, [paper.width, viewportWidth, stagePadding]);
 
   useEffect(() => {
     if (viewportWidth <= 0) return;
@@ -358,10 +376,24 @@ export function CanvasPane({
     setZoom(clamp(Math.round(value * 100) / 100, MIN_ZOOM, MAX_ZOOM));
   };
 
+  // Measure the cover letter sheet so the scaled stage (and its scroll area) grows to hold it.
+  useEffect(() => {
+    const node = coverHostRef.current;
+    if (!node || !hasCover) {
+      setCoverHeight(0);
+      return;
+    }
+    const update = () => setCoverHeight(node.offsetHeight);
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [hasCover, coverLetter, design]);
+
   const zoomPercent = Math.round(zoom * 100);
   const fitPercent = Math.round(fitZoom * 100);
   const scaledWidth = paper.width * zoom;
-  const scaledHeight = Math.max(paper.height, sheetHeight) * zoom;
+  const scaledHeight = (Math.max(paper.height, sheetHeight) + (hasCover ? COVER_GAP + coverHeight : 0)) * zoom;
 
   return (
     <div className="canvas-pane">
@@ -550,6 +582,11 @@ export function CanvasPane({
                 onPageCountChange={setPageCount}
                 onHeightChange={setSheetHeight}
               />
+              {hasCover ? (
+                <div ref={coverHostRef} className="cover-preview-sheet">
+                  <CoverLetterSheet letter={coverLetter} data={data} design={design} mode="screen" />
+                </div>
+              ) : null}
             </div>
           </div>
         </div>

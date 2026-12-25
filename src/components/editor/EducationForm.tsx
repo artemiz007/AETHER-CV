@@ -78,22 +78,20 @@ export function EducationForm({
               </header>
 
               <div className="item-body">
-                <div className="form-grid cols-2">
-                  <TextField
-                    label="Degree or program"
-                    value={item.degree}
-                    onValueChange={(value) => updateEducation(item.id, { degree: value })}
-                    placeholder="B.S. Computer Science"
-                    maxLength={TEXT_LIMITS.short}
-                  />
-                  <TextField
-                    label="School"
-                    value={item.school}
-                    onValueChange={(value) => updateEducation(item.id, { school: value })}
-                    placeholder="University of Washington"
-                    maxLength={TEXT_LIMITS.short}
-                  />
-                </div>
+                <TextField
+                  label="Degree or program"
+                  value={item.degree}
+                  onValueChange={(value) => updateEducation(item.id, { degree: value })}
+                  placeholder="B.S. Computer Science"
+                  maxLength={TEXT_LIMITS.short}
+                />
+                <TextField
+                  label="School"
+                  value={item.school}
+                  onValueChange={(value) => updateEducation(item.id, { school: value })}
+                  placeholder="University of Washington"
+                  maxLength={TEXT_LIMITS.short}
+                />
 
                 <div className="form-grid cols-3">
                   <TextField

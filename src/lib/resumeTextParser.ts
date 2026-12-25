@@ -134,11 +134,16 @@ export function extractDateRange(line: string): { range: DateRange; rest: string
 
 /* ------------------------------ section headings ------------------------------ */
 
-type SectionKey = SectionId | "ignore";
+type SectionKey = SectionId | "ignore" | "languages";
 
 const HEADING_MAP: Record<string, SectionKey> = {};
+// Same names without spaces, to match letter-spaced print headings ("P R O F I L E" -> "profile").
+const COMPACT_HEADING_MAP: Record<string, SectionKey> = {};
 const register = (key: SectionKey, names: string[]) => {
-  for (const name of names) HEADING_MAP[name] = key;
+  for (const name of names) {
+    HEADING_MAP[name] = key;
+    COMPACT_HEADING_MAP[name.replace(/\s+/g, "")] = key;
+  }
 };
 
 register("summary", ["summary", "professional summary", "career summary", "executive summary", "profile", "professional profile", "about", "about me", "objective", "career objective", "professional objective", "summary of qualifications", "overview"]);
@@ -147,7 +152,9 @@ register("education", ["education", "academic background", "academic qualificati
 register("skills", ["skills", "technical skills", "core skills", "key skills", "core competencies", "competencies", "skills and tools", "skills tools technologies", "technologies", "technical expertise", "expertise", "technical proficiencies", "proficiencies", "areas of expertise", "skills and abilities", "skills abilities", "tech stack", "tools and technologies"]);
 register("projects", ["projects", "personal projects", "selected projects", "key projects", "side projects", "technical projects", "academic projects", "notable projects", "open source", "open source projects", "portfolio"]);
 register("metrics", ["metrics", "impact", "impact metrics", "key metrics", "key achievements", "selected achievements", "achievements", "highlights", "career highlights", "key highlights", "selected highlights", "accomplishments", "key accomplishments", "awards", "honors", "honors and awards", "honours", "awards and honors", "awards honors"]);
-register("ignore", ["certifications", "certificates", "licenses", "licenses and certifications", "certifications and licenses", "courses", "training", "professional development", "volunteer", "volunteering", "volunteer experience", "volunteer work", "publications", "papers", "talks", "speaking", "presentations", "interests", "hobbies", "activities", "leadership", "affiliations", "memberships", "professional affiliations", "references", "referees", "languages", "additional information", "additional", "miscellaneous", "personal information", "personal details", "declaration"]);
+register("ignore", ["certifications", "certificates", "licenses", "licenses and certifications", "certifications and licenses", "courses", "training", "professional development", "volunteer", "volunteering", "volunteer experience", "volunteer work", "publications", "papers", "talks", "speaking", "presentations", "interests", "hobbies", "activities", "leadership", "affiliations", "memberships", "professional affiliations", "references", "referees", "additional information", "additional", "miscellaneous", "personal information", "personal details", "declaration"]);
+// Spoken languages have no section of their own in AETHER; they are kept as Skills with the "Languages" category.
+register("languages", ["languages", "language", "language skills", "spoken languages", "linguistic skills"]);
 
 function normalizeHeading(line: string): string {
   return line
@@ -158,17 +165,42 @@ function normalizeHeading(line: string): string {
     .trim();
 }
 
+// Print and preview headers can carry a section count ("EXPERIENCE 3 roles").
+const HEADING_COUNT_RE =
+  /\s+\d+\s+(?:roles?|bullets?|skills?|entr(?:y|ies)|projects?|metrics?|items?|sections?|pages?|degrees?|awards?|courses?|languages?|certifications?)\s*$/i;
+
 /** Returns a section key if the line is a section heading, otherwise null. */
 export function detectHeading(line: string): SectionKey | null {
   const trimmed = line.trim();
-  if (!trimmed || trimmed.length > 48) return null;
+  if (!trimmed || trimmed.length > 80) return null;
   if (BULLET_RE.test(trimmed)) return null;
   // "Skills: TypeScript, Go" is content, not a heading.
   if (/:\s*\S/.test(trimmed)) return null;
   // Contact lines are never headings.
   if (/@|https?:\/\/|www\.|linkedin\.com/i.test(trimmed)) return null;
-  const normalized = normalizeHeading(trimmed);
-  return HEADING_MAP[normalized] ?? null;
+  const candidate = trimmed.replace(HEADING_COUNT_RE, "").trim();
+  const normalized = normalizeHeading(candidate);
+  const direct = HEADING_MAP[normalized];
+  if (direct) return direct;
+  // Letter-spaced print headings extract as separate glyphs: "P R O F I L E", "I M PA C T".
+  if (/\s/.test(normalized)) {
+    const compact = normalized.replace(/\s+/g, "");
+    if (compact.length >= 4 && compact.length < normalized.length) {
+      const compactHit = COMPACT_HEADING_MAP[compact];
+      if (compactHit) return compactHit;
+    }
+  }
+  // Sub-headings inside experience: "EARLIER EXPERIENCE (INDIA)", "Additional Experience".
+  if (
+    normalized.split(" ").length <= 4 &&
+    /^(?:earlier|additional|other|previous|prior|related|relevant|further|more|extra|subsequent|internship|industrial|practical)\s+(?:work\s+|professional\s+|employment\s+)?experience(?:\s+[a-z]+)?$/.test(
+      normalized,
+    )
+  ) {
+    const words = candidate.split(/\s+/).filter(Boolean);
+    if (candidate === candidate.toUpperCase() || words.every((word) => /^[A-Z]/.test(word))) return "experience";
+  }
+  return null;
 }
 
 /* ------------------------------ contact details ------------------------------ */
@@ -177,7 +209,9 @@ const EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/;
 const LINKEDIN_RE = /(?:https?:\/\/)?(?:[a-z]{2,3}\.)?linkedin\.com\/(?:in|pub)\/[A-Za-z0-9_%-]+/i;
 const URL_RE = /(?:https?:\/\/)?(?:www\.)?[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+(?:\/[^\s|,;)]*)?/gi;
 const PHONE_RE = /(?:\+?\d{1,3}[\s.-]?)?(?:\(?\d{2,4}\)?[\s.-]?){2,4}\d{2,4}/;
-const LOCATION_RE = /^[A-Z][A-Za-zÀ-ÿ.'-]+(?:\s+[A-Z][A-Za-zÀ-ÿ.'-]+){0,2},\s*(?:[A-Z]{2}|[A-Z][a-zÀ-ÿ]+)(?:\s+\d{5})?$/;
+// "Dubai, UAE" (2–3 letter country code), "Kochi, Kerala, India" and "Seattle, WA 98101".
+const LOCATION_RE =
+  /^[A-Z][A-Za-zÀ-ÿ.'-]+(?:\s+[A-Z][A-Za-zÀ-ÿ.'-]+){0,2},\s*(?:[A-Z]{2,3}|[A-Z][a-zÀ-ÿ]+(?:\s+[A-Z][a-zÀ-ÿ]+)*)(?:,\s*[A-Z][a-zÀ-ÿ]+(?:\s+[A-Z][a-zÀ-ÿ]+)*)?(?:\s+\d{5})?$/;
 const REMOTE_RE = /^(remote|hybrid|relocation available)$/i;
 
 const URL_SKIP = /\.(?:pdf|docx?|txt|png|jpe?g|gif|svg|webp)$/i;
@@ -273,7 +307,10 @@ const SKILL_KEYWORDS: Array<[Exclude<SkillCategory, "Other">, string[]]> = [
 const CATEGORY_LABEL_HINTS: Array<[SkillCategory, RegExp]> = [
   ["Languages", /^(?:programming\s+)?languages?$|^programming$|^scripting$/i],
   ["Frameworks", /frameworks?|librar(?:y|ies)|frontend|front[- ]end|backend|back[- ]end|mobile|web\s+(?:tech|development|frameworks)/i],
-  ["Infrastructure", /infra|cloud|devops|platform|tooling|tools?$|systems?$|operations|deployment|networking|security|ci\/?cd/i],
+  ["Infrastructure", /infra|cloud|devops|platform|tooling|tools?$|systems?$|deployment|networking|security|ci\/?cd/i],
+  // Group labels that name a discipline rather than a fixed skill category ("Inventory & Stock Control",
+  // "Records & Compliance") keep their items under Other instead of being read as skill names.
+  ["Other", /inventory|stock|warehouse|logistics|records?|compliance|documentation|ops|operations/i],
   ["Data", /data|database|analytics|messaging|streaming|storage|observability|monitoring/i],
   ["Product", /product|leadership|management|process(?:es)?|methodolog|business|soft\s+skills|collaboration|delivery/i],
   ["Design", /design|ux|ui|creative|visual/i],
@@ -335,15 +372,16 @@ function parseSkillsSection(lines: string[], warnings: string[]): SkillItem[] {
     if (labelled) {
       const label = labelled[1].trim();
       const hint = CATEGORY_LABEL_HINTS.find(([, re]) => re.test(label));
-      if (hint) {
-        category = hint[0];
+      const canonical = SKILL_CATEGORIES.find((cat) => cat.toLowerCase() === label.toLowerCase());
+      if (hint || canonical) {
+        category = canonical ?? hint![0];
         body = labelled[2];
-      } else {
-        const canonical = SKILL_CATEGORIES.find((cat) => cat.toLowerCase() === label.toLowerCase());
-        if (canonical) {
-          category = canonical;
-          body = labelled[2];
-        }
+      } else if (/&|\//.test(label) || (label.split(/\s+/).length >= 2 && label.split(/\s+/).every((word) => /^[A-Z]/.test(word) || /^(?:and|of|for|the)$/i.test(word)))) {
+        // A Title Case or "A & B" group label ("Inventory & Stock Control", "Warehouse Operations") is
+        // still a group label even when it is not one of the fixed categories: keep every item and
+        // never turn the label text into a skill.
+        category = "Other";
+        body = labelled[2];
       }
     }
     const items = body
@@ -490,6 +528,31 @@ function parseExperienceSection(lines: string[], warnings: string[]): Experience
     entry.bullets.push({ id: uniqueId("b", seen), text: clip(text, TEXT_LIMITS.bullet) });
   };
 
+  /**
+   * A "Role + dates" line is often followed by a "Company | Location" line
+   * ("Storekeeper Feb 2025 – Present" / "Intercat Hospitality LLC | Dubai, UAE").
+   * That line completes the entry just started, so it must never be carried into
+   * the next entry's header.
+   */
+  const completeCurrentEntry = (text: string): boolean => {
+    const entry = state.current;
+    if (!entry || entry.bullets.length > 0) return false;
+    const parsed = parseRoleHeader(text, "");
+    const company = parsed.company || parsed.role;
+    if (!entry.company && !entry.location) {
+      if (!company) return false;
+      entry.company = clip(company, TEXT_LIMITS.short);
+      if (parsed.location) entry.location = clip(parsed.location, TEXT_LIMITS.short);
+      return true;
+    }
+    // Only the location was missing: a bare "City, Country" line completes it.
+    if (!entry.location && parsed.location && !parsed.role && !parsed.company) {
+      entry.location = clip(parsed.location, TEXT_LIMITS.short);
+      return true;
+    }
+    return false;
+  };
+
   for (const rawLine of lines) {
     if (!rawLine) continue;
     if (detectHeading(rawLine)) break; // defensive: section handlers stop at the next heading
@@ -521,10 +584,13 @@ function parseExperienceSection(lines: string[], warnings: string[]): Experience
         // "Data Analyst" followed by "Deliveroo": once a header is in progress, a short unpunctuated line completes it.
         (pending.length > 0 && text.length <= 50));
 
-    if (state.current && state.current.bullets.length === 0 && !looksLikeHeader) {
-      // Plain-text resumes often drop bullet markers: description lines right under a dated header.
-      addBullet(text);
-      continue;
+    if (state.current && state.current.bullets.length === 0) {
+      if (looksLikeHeader && completeCurrentEntry(text)) continue;
+      if (!looksLikeHeader) {
+        // Plain-text resumes often drop bullet markers: description lines right under a dated header.
+        addBullet(text);
+        continue;
+      }
     }
     if (state.current && state.current.bullets.length > 0) {
       if (looksLikeHeader) pending.push(text);
@@ -550,6 +616,23 @@ function parseExperienceSection(lines: string[], warnings: string[]): Experience
 
 const DEGREE_RE = /\b(b\.?\s?s\.?c?\.?|b\.?\s?a\.?|b\.?\s?eng\.?|bachelor(?:'?s)?|m\.?\s?s\.?c?\.?|m\.?\s?a\.?|m\.?\s?eng\.?|m\.?\s?b\.?\s?a\.?|master(?:'?s)?|ph\.?\s?d\.?|doctor(?:ate)?|associate(?:'?s)?|diploma|certificate|degree|b\.?tech|m\.?tech|b\.?e\.?|mba|bsc|msc)\b/i;
 const SCHOOL_RE = /\b(university|college|institute|school|academy|polytechnic|conservatory|seminary)\b/i;
+
+/** "Mahatma Gandhi University, Kochi, Kerala, India" → school + location. */
+function parseSchoolLine(line: string): { school: string; location: string } | null {
+  const text = line.trim();
+  if (!text || text.length > 140 || /[.!?]$/.test(text) || extractDateRange(text)) return null;
+  const parts = text.split(/\s*,\s*/).filter(Boolean);
+  for (let index = 1; index < parts.length; index += 1) {
+    const location = parts.slice(index).join(", ");
+    if (!LOCATION_RE.test(location)) continue;
+    const school = parts.slice(0, index).join(", ");
+    if (school && (SCHOOL_RE.test(school) || school.split(/\s+/).length <= 5)) {
+      return { school, location };
+    }
+  }
+  if (SCHOOL_RE.test(text)) return { school: text, location: "" };
+  return null;
+}
 
 function parseEducationSection(lines: string[], warnings: string[]): EducationItem[] {
   const items: EducationItem[] = [];
@@ -594,7 +677,8 @@ function parseEducationSection(lines: string[], warnings: string[]): EducationIt
         school: clip(school, TEXT_LIMITS.short),
         location: clip(location, TEXT_LIMITS.short),
         startDate: clip(dated.range.startDate, 20),
-        endDate: clip(dated.range.endDate, 20),
+        // Education entries have no "current" flag; "Present" in the end date renders the same everywhere.
+        endDate: dated.range.current ? "Present" : clip(dated.range.endDate, 20),
         details: "",
       };
       if (leftovers.length) current.details = clip(leftovers.join(" · "), TEXT_LIMITS.long);
@@ -605,6 +689,17 @@ function parseEducationSection(lines: string[], warnings: string[]): EducationIt
       pending.push(text);
       if (pending.length > 3) pending.shift();
       continue;
+    }
+    // The school line often sits right under the "Degree + dates" line.
+    if (!current.school.trim()) {
+      const parsedSchool = parseSchoolLine(text);
+      if (parsedSchool) {
+        current.school = clip(parsedSchool.school, TEXT_LIMITS.short);
+        if (!current.location && parsedSchool.location) {
+          current.location = clip(parsedSchool.location, TEXT_LIMITS.short);
+        }
+        continue;
+      }
     }
     // Bullets and plain lines after an education entry become details.
     const addition = text;
@@ -856,6 +951,40 @@ function parseMetricsSection(lines: string[], warnings: string[]): MetricItem[] 
   return metrics;
 }
 
+/* ------------------------------ languages ------------------------------ */
+
+/**
+ * Spoken languages ("English (Expert) | Hindi (Expert) | Malayalam (Native)") are
+ * stored as Skills with the "Languages" category so they stay on the resume and
+ * in every export. The proficiency in brackets is kept as written.
+ */
+function parseLanguagesSection(lines: string[]): SkillItem[] {
+  const skills: SkillItem[] = [];
+  const seen = new Set<string>();
+  for (const rawLine of lines) {
+    if (!rawLine) continue;
+    if (detectHeading(rawLine)) break;
+    const { text } = stripBullet(rawLine);
+    if (!text) continue;
+    const parts = text
+      .split(/\s*[,;|·•]\s*|\s+[–—-]\s+/)
+      .map((part) => part.replace(/\s+/g, " ").trim())
+      .filter(Boolean);
+    for (const part of parts) {
+      if (part.length > 60 || skills.length >= LIMITS.skills) continue;
+      const key = part.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      skills.push({
+        id: `skill-lang-${skills.length + 1}-${makeId("s").slice(2)}`,
+        name: part,
+        category: "Languages",
+      });
+    }
+  }
+  return skills;
+}
+
 /* ------------------------------ summary ------------------------------ */
 
 function parseSummarySection(lines: string[]): string {
@@ -996,7 +1125,7 @@ export function parseResumeText(input: string): ParsedResume {
   const summary = parseSummarySection(get("summary"));
   const experience = parseExperienceSection(get("experience"), warnings);
   const education = parseEducationSection(get("education"), warnings);
-  const skills = parseSkillsSection(get("skills"), warnings);
+  const skills = [...parseLanguagesSection(get("languages")), ...parseSkillsSection(get("skills"), warnings)];
   const projects = parseProjectsSection(get("projects"), warnings);
 
   let metrics = parseMetricsSection(get("metrics"), warnings);

@@ -28,7 +28,7 @@
  *     always holds an HTML/JS pair that were published together.
  */
 
-const VERSION = "v2";
+const VERSION = "v3";
 const CACHE = `aether-cv-shell-${VERSION}`;
 
 /** How long a navigation waits for the network before the cached shell takes over (ms). */
@@ -46,7 +46,7 @@ const PRECACHE = [
 ];
 
 /** Runtime-cached build assets, relative to the scope root. */
-const STATIC_PREFIXES = ["_next/static/", "icons/"];
+const STATIC_PREFIXES = ["_next/static/", "icons/", "tesseract/"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(

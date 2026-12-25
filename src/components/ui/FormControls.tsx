@@ -60,6 +60,8 @@ export function TextField({
           id={id}
           className="input"
           value={value}
+          /* Full value on hover when a narrow field clips the text. */
+          title={value || undefined}
           maxLength={maxLength}
           onChange={(event) => onValueChange(event.target.value)}
           {...rest}

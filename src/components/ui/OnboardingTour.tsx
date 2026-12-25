@@ -17,9 +17,9 @@ const STEPS: Array<{ target: string; fallback?: string; title: string; copy: str
     copy: "Fill the sections in the Content tab. Drag a section header to reorder it, or press Alt + ↑ / ↓ on the active section. Every edit shows on the preview at once.",
   },
   {
-    target: ".top-print-btn",
+    target: ".top-export-btn",
     title: "Export your CV",
-    copy: "Press Print / Save PDF for the finished CV. Open Tools for Word, JSON backup, share links, the cover letter, and optional AI help with your own key.",
+    copy: "Open Export for PDF, Word, HTML, Markdown, plain text, or a JSON backup. A cover letter sits under the CV and prints on the next page in the same style. Use the Template button in the top bar to change layout or font at any time.",
   },
 ];
 

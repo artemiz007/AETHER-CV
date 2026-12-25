@@ -86,10 +86,10 @@ export function ImportPreviewModal({
       ? "Import preview · LinkedIn PDF read"
       : "Import preview · nothing changed yet";
   const description = isJsonResume
-    ? "This file is a JSON Resume document (jsonresume.org), so its fields were converted to AETHER's structure: basics → profile, work → experience, education, skills, languages, and projects. Check what was mapped below, then replace your current resume content or cancel. Your design settings and target job description stay as they are."
+    ? "This file is a JSON Resume document (jsonresume.org), so its fields were converted to AETHER's structure: basics → profile, work → experience, education, skills, languages, and projects. Check what was mapped below, then replace your current resume content or cancel. Your design settings stay as they are, and any target job description from the old resume is cleared."
     : isLinkedIn
-      ? "This file looks like a LinkedIn profile PDF export, so it was read with the LinkedIn parser: the header, Summary, Experience (company, title, dates, bullets), Education, and Skills. LinkedIn layouts vary between accounts and dates — check every role, date, and bullet below, then replace your current resume content or cancel. Your design settings and target job description stay as they are."
-      : "This is a best-effort reading of the file's text. Check each section below, then replace your current resume content or cancel. Your design settings and target job description stay as they are.";
+      ? "This file looks like a LinkedIn profile PDF export, so it was read with the LinkedIn parser: the header, Summary, Experience (company, title, dates, bullets), Education, and Skills. LinkedIn layouts vary between accounts and dates — check every role, date, and bullet below, then replace your current resume content or cancel. Your design settings stay as they are, and any target job description from the old resume is cleared."
+      : "This is a best-effort reading of the file's text. Check each section below, then replace your current resume content or cancel. Your design settings stay as they are, and any target job description from the old resume is cleared.";
 
   return (
     <Modal

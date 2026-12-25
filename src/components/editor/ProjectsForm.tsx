@@ -77,23 +77,21 @@ export function ProjectsForm({
               </header>
 
               <div className="item-body">
-                <div className="form-grid cols-2">
-                  <TextField
-                    label="Project name"
-                    value={project.name}
-                    onValueChange={(value) => updateProject(project.id, { name: value })}
-                    placeholder="LedgerKit"
-                    maxLength={TEXT_LIMITS.short}
-                  />
-                  <TextField
-                    label="Stack"
-                    value={project.stack}
-                    onValueChange={(value) => updateProject(project.id, { stack: value })}
-                    placeholder="Go · Kafka · PostgreSQL"
-                    optional
-                    maxLength={TEXT_LIMITS.medium}
-                  />
-                </div>
+                <TextField
+                  label="Project name"
+                  value={project.name}
+                  onValueChange={(value) => updateProject(project.id, { name: value })}
+                  placeholder="LedgerKit"
+                  maxLength={TEXT_LIMITS.short}
+                />
+                <TextField
+                  label="Stack"
+                  value={project.stack}
+                  onValueChange={(value) => updateProject(project.id, { stack: value })}
+                  placeholder="Go · Kafka · PostgreSQL"
+                  optional
+                  maxLength={TEXT_LIMITS.medium}
+                />
                 <TextField
                   label="Link"
                   value={project.link}

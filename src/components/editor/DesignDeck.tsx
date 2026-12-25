@@ -68,7 +68,7 @@ const SECTION_SIZE_LABELS: Record<SectionId, string> = {
   skills: "Skills",
 };
 
-function ViewThumb({ view }: { view: ViewMode }) {
+export function ViewThumb({ view }: { view: ViewMode }) {
   if (view === "editorial") {
     return (
       <span className="view-thumb view-thumb-editorial" aria-hidden="true">
@@ -945,8 +945,8 @@ export function DesignDeck() {
         </div>
         <div className="segmented seg-2" role="group" aria-labelledby="print-layout-label">
           {([
+            { id: "current", label: "Match preview" },
             { id: "editorial", label: "ATS Editorial" },
-            { id: "current", label: "Current layout" },
           ] as const).map((option) => {
             const active = design.printLayout === option.id;
             return (
@@ -971,8 +971,9 @@ export function DesignDeck() {
           })}
         </div>
         <p className="group-hint">
-          ATS Editorial prints the crisp single-column layout on white paper. Current layout prints the view and paper
-          theme shown on screen. Every printed page has a small Aether mark and name in the bottom right corner.
+          Match preview prints the layout, paper theme and section numbers shown on screen. ATS Editorial prints a crisp
+          flat single-column layout on white paper. Every printed page has a small Aether mark and name in the bottom
+          right corner.
         </p>
       </div>
 

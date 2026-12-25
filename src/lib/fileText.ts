@@ -4,7 +4,7 @@
  * documents with mammoth's browser build. No file ever leaves the device.
  */
 
-export type ImportFileKind = "json" | "pdf" | "docx" | "doc" | "text" | "unknown";
+export type ImportFileKind = "json" | "pdf" | "docx" | "doc" | "text" | "image" | "unknown";
 
 export class FileExtractionError extends Error {
   constructor(message: string) {
@@ -21,13 +21,15 @@ export function detectImportKind(file: { name: string; type: string }): ImportFi
   if (ext === "pdf") return "pdf";
   if (ext === "docx") return "docx";
   if (ext === "doc") return "doc";
-  if (ext === "txt" || ext === "md" || ext === "text" || ext === "rtf") return "text";
+  if (ext === "txt" || ext === "md" || ext === "text" || ext === "rtf" || ext === "html" || ext === "htm") return "text";
+  if (ext === "png" || ext === "jpg" || ext === "jpeg" || ext === "webp" || ext === "gif" || ext === "bmp") return "image";
 
   const mime = file.type.toLowerCase();
   if (mime.includes("json")) return "json";
   if (mime.includes("pdf")) return "pdf";
   if (mime.includes("officedocument.wordprocessingml")) return "docx";
   if (mime === "application/msword") return "doc";
+  if (mime.startsWith("image/")) return "image";
   if (mime.startsWith("text/")) return "text";
   return "unknown";
 }
@@ -170,7 +172,12 @@ export async function extractPdfText(buffer: ArrayBuffer): Promise<string> {
         "No selectable text was found in this PDF. It is probably a scanned image or an exported picture. Use the original document (or run OCR on the scan), then import the text-based PDF or a .docx file.",
       );
     }
-    return pageTexts.join("\n");
+    // Drop the repeated AETHER // CV print footer so it never lands inside a parsed section.
+    return pageTexts
+      .join("\n")
+      .split("\n")
+      .filter((line) => !/^AETHER\s*\/\/\s*CV$/i.test(line.trim()))
+      .join("\n");
   } catch (error) {
     if (error instanceof FileExtractionError) throw error;
     throw new FileExtractionError(
@@ -310,6 +317,59 @@ export async function extractDocxText(buffer: ArrayBuffer): Promise<string> {
   }
 }
 
+/* ------------------------------ Image OCR ------------------------------ */
+
+/**
+ * Base URL of the self-hosted OCR assets in public/tesseract/ (worker script,
+ * WASM cores, English language data). They are served from this origin, so OCR
+ * makes no CDN requests and works offline after the first use.
+ */
+function localOcrBase(): string {
+  const base = (process.env.NEXT_PUBLIC_BASE_PATH || "").replace(/\/$/, "");
+  return `${window.location.origin}${base}/tesseract`;
+}
+
+/**
+ * Reads text from an image entirely in the browser. The OCR engine and its English
+ * language data come from this site's own /tesseract/ folder; the image and text
+ * never leave the device and no third-party server is contacted.
+ */
+async function extractImageText(file: File): Promise<string> {
+  let worker: Awaited<ReturnType<typeof import("tesseract.js")["createWorker"]>> | null = null;
+  try {
+    const { createWorker } = await import("tesseract.js");
+    const assetBase = localOcrBase();
+    worker = await createWorker("eng", 1, {
+      workerPath: `${assetBase}/worker.min.js`,
+      corePath: assetBase,
+      langPath: assetBase,
+      workerBlobURL: false,
+      gzip: true,
+    });
+    const { data } = await worker.recognize(file);
+    const text = (data.text ?? "").replace(/\r\n?/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+    if (text.replace(/\s/g, "").length < 20) {
+      throw new FileExtractionError(
+        "No readable text was found in this image. Use a sharper, straight-on scan or photo, then try again.",
+      );
+    }
+    return text;
+  } catch (error) {
+    if (error instanceof FileExtractionError) throw error;
+    throw new FileExtractionError(
+      "Image OCR could not run. Reload the page and try again, or paste the resume text instead.",
+    );
+  } finally {
+    if (worker) {
+      try {
+        await worker.terminate();
+      } catch {
+        /* worker already closed */
+      }
+    }
+  }
+}
+
 /* ------------------------------ Dispatch ------------------------------ */
 
 export async function extractTextFromFile(
@@ -317,7 +377,10 @@ export async function extractTextFromFile(
   kind: Exclude<ImportFileKind, "json" | "doc" | "unknown">,
 ): Promise<string> {
   if (kind === "text") {
-    const text = (await file.text()).replace(/^\uFEFF/, "");
+    const raw = (await file.text()).replace(/^\uFEFF/, "");
+    const name = file.name.toLowerCase();
+    const isHtml = name.endsWith(".html") || name.endsWith(".htm") || file.type.toLowerCase().includes("html");
+    const text = isHtml && typeof DOMParser !== "undefined" ? htmlToLines(raw) : raw;
     if (text.trim().length < 20) {
       throw new FileExtractionError(
         "This text file is empty or nearly empty, so there's nothing to import.",
@@ -325,6 +388,7 @@ export async function extractTextFromFile(
     }
     return text;
   }
+  if (kind === "image") return extractImageText(file);
   const buffer = await file.arrayBuffer();
   if (kind === "pdf") return extractPdfText(buffer);
   return extractDocxText(buffer);

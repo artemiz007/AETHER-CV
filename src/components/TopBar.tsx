@@ -1,8 +1,15 @@
 "use client";
 
-import { useMemo, useRef, useState, type ChangeEvent } from "react";
+import { useRef, useState, type ChangeEvent } from "react";
 import { motion } from "framer-motion";
-import { Download, Info, LoaderCircle, Printer, Upload } from "lucide-react";
+import {
+  Info,
+  LayoutTemplate,
+  LoaderCircle,
+  Redo2,
+  Undo2,
+  Upload,
+} from "lucide-react";
 import { FlipNumber } from "@/components/motion/FlipNumber";
 import { BrandMark } from "@/components/ui/BrandMark";
 import { HandSwitch } from "@/components/ui/HandSwitch";
@@ -10,49 +17,16 @@ import { InstallAppButton } from "@/components/ui/InstallAppButton";
 import { AccentSwitch } from "@/components/ui/AccentSwitch";
 import { MotionSwitch } from "@/components/ui/MotionSwitch";
 import { ThemeSwitch } from "@/components/ui/ThemeSwitch";
+import { ExportMenu } from "@/components/ui/ExportMenu";
 import { APP_NAME, APP_VERSION, SCHEMA_VERSION } from "@/lib/design";
-import { createExportEnvelope, parseImportPayload, ResumeValidationError } from "@/lib/validation";
-import {
-  detectImportKind,
-  extractTextFromFile,
-  FileExtractionError,
-  type ImportFileKind,
-} from "@/lib/fileText";
-import { parseResumeText, ResumeTextError, type ImportSource, type ParsedResume } from "@/lib/resumeTextParser";
-import { convertJsonResume, isJsonResumeDocument } from "@/lib/jsonResume";
-import { isLinkedInResumeText, parseLinkedInResume } from "@/lib/linkedin";
+import { IMPORT_ACCEPT, importResumeFile } from "@/lib/importResume";
+import { resumeWordCount } from "@/lib/atsAnalyzer";
 import { DETENTS, SPRINGS } from "@/lib/motion/motion-tokens";
 import type { AppAccentId, AppThemeMode } from "@/lib/appTheme";
 import type { EditorSide } from "@/lib/layoutPrefs";
-import { formatCount, isoDateStamp, slugify } from "@/lib/utils";
-import { markBackupDone } from "@/lib/backupPrefs";
-import { useResumeStore } from "@/store/useResumeStore";
+import { formatCount } from "@/lib/utils";
 import type { AtsReport, ResumeData, ToastTone } from "@/types/resume";
-import { resumeWordCount } from "@/lib/atsAnalyzer";
-
-// JSON backups are text and stay small; PDFs and Word files legitimately run larger.
-const MAX_IMPORT_BYTES: Record<ImportFileKind, number> = {
-  json: 600_000,
-  text: 1_500_000,
-  pdf: 10_000_000,
-  docx: 10_000_000,
-  doc: 10_000_000,
-  unknown: 0,
-};
-
-const SIZE_LABEL: Partial<Record<ImportFileKind, string>> = {
-  json: "600 KB",
-  text: "1.5 MB",
-  pdf: "10 MB",
-  docx: "10 MB",
-};
-
-const IMPORT_ACCEPT =
-  ".json,.pdf,.docx,.doc,.txt,.md,application/json,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword,text/plain";
-
-function formatMegabytes(bytes: number): string {
-  return `${(bytes / 1_000_000).toFixed(1)} MB`;
-}
+import type { ImportSource, ParsedResume } from "@/lib/resumeTextParser";
 
 export function TopBar({
   data,
@@ -61,9 +35,15 @@ export function TopBar({
   onOpenAts,
   onPrint,
   onNotify,
+  onExportOpen,
   onPreviewImport,
   onOpenAbout,
-  onOpenIntro,
+  onOpenWizard,
+  onOpenTemplateFont,
+  onUndo,
+  onRedo,
+  canUndo,
+  canRedo,
   editorSide,
   onEditorSideChange,
   themeMode,
@@ -80,9 +60,18 @@ export function TopBar({
   onOpenAts: () => void;
   onPrint: () => void;
   onNotify: (message: string, tone?: ToastTone) => void;
+  /** Called when the Export dropdown opens, so the studio tour can close first. */
+  onExportOpen?: () => void;
   onPreviewImport: (parsed: ParsedResume, fileName: string, source?: ImportSource) => void;
   onOpenAbout: () => void;
-  onOpenIntro: () => void;
+  /** Opens the onboarding wizard (Welcome step) from the brand button. */
+  onOpenWizard: () => void;
+  /** Opens the onboarding wizard at the Template step (Change Template / Font). */
+  onOpenTemplateFont: () => void;
+  onUndo: () => void;
+  onRedo: () => void;
+  canUndo: boolean;
+  canRedo: boolean;
   /** Which side the editor pane sits on (left/right hand switch). */
   editorSide: EditorSide;
   onEditorSideChange: (side: EditorSide) => void;
@@ -100,155 +89,15 @@ export function TopBar({
 }) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [importing, setImporting] = useState(false);
-  const wordCount = useMemo(() => resumeWordCount(data), [data]);
-
-  const handleExport = () => {
-    const state = useResumeStore.getState();
-    const envelope = createExportEnvelope({
-      data: state.data,
-      design: state.design,
-      targetJD: state.targetJD,
-    });
-    const blob = new Blob([JSON.stringify(envelope, null, 2)], {
-      type: "application/json",
-    });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = `aether-cv-${slugify(state.data.profile.fullName || "resume")}-${isoDateStamp()}.json`;
-    document.body.appendChild(anchor);
-    anchor.click();
-    anchor.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    markBackupDone();
-    onNotify("Resume exported as a JSON backup.", "success");
-  };
-
-  /** JSON backups are applied immediately (they are exact, not heuristic). */
-  const importJson = async (file: File, text: string) => {
-    if (text.trim().length === 0) {
-      throw new ResumeValidationError(
-        "The file is empty (0 bytes of text). Export a backup from the app with the Export button and import that file.",
-      );
-    }
-    let raw: unknown;
-    try {
-      raw = JSON.parse(text);
-    } catch (parseError) {
-      const detail = parseError instanceof Error ? parseError.message : "";
-      const where = /position (\d+)/.exec(detail);
-      let location = "";
-      if (where) {
-        const index = Math.min(Number(where[1]), text.length);
-        const before = text.slice(0, index);
-        const line = before.split("\n").length;
-        const column = index - before.lastIndexOf("\n");
-        location = ` near line ${line}, column ${column}`;
-      }
-      throw new ResumeValidationError(
-        `The file isn't valid JSON${location}${detail ? ` (${detail})` : ""}. Open it in a text editor and check for a missing or extra comma, a trailing comma before } or ], single quotes instead of double quotes, or unescaped quotes inside text.`,
-      );
-    }
-
-    // JSON Resume documents (jsonresume.org) are converted heuristically, so show the review dialog first.
-    if (isJsonResumeDocument(raw)) {
-      try {
-        const parsed = convertJsonResume(raw);
-        onPreviewImport(parsed, file.name, "jsonresume");
-      } catch (error) {
-        throw new ResumeValidationError(
-          error instanceof Error && error.message
-            ? error.message
-            : "The JSON Resume file could not be converted. Nothing was changed.",
-        );
-      }
-      return;
-    }
-
-    const snapshot = parseImportPayload(raw);
-    useResumeStore.getState().importSnapshot(snapshot);
-    const name = snapshot.data.profile.fullName.trim() || "Untitled resume";
-    const roles = snapshot.data.experience.length;
-    onNotify(
-      `Imported “${name}” from ${file.name} with ${roles} role${roles === 1 ? "" : "s"}.`,
-      "success",
-    );
-  };
+  const wordCount = resumeWordCount(data);
 
   const handleImportFile = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file || importing) return;
-
-    const kind = detectImportKind(file);
-
-    if (kind === "unknown") {
-      onNotify(
-        `Import failed: “${file.name}” isn't a supported file. Use a .json backup, a text-based .pdf, a Word .docx, or a .txt file. Image files and other formats can't be read.`,
-        "error",
-      );
-      return;
-    }
-    if (kind === "doc") {
-      onNotify(
-        `Import failed: “${file.name}” is a legacy Word 97–2003 (.doc) file, which can't be read in the browser. Open it in Word or Google Docs, use Save As → Word Document (.docx), and import that file.`,
-        "error",
-      );
-      return;
-    }
-    if (file.size === 0) {
-      onNotify(`Import failed: “${file.name}” is empty (0 bytes). Choose a file that has content.`, "error");
-      return;
-    }
-    if (file.size > MAX_IMPORT_BYTES[kind]) {
-      onNotify(
-        `Import failed: “${file.name}” is ${formatMegabytes(file.size)}, larger than the ${SIZE_LABEL[kind]} limit for ${kind === "json" ? "JSON backups" : kind === "pdf" ? "PDFs" : kind === "docx" ? "Word documents" : "text files"}. ${
-          kind === "json"
-            ? "Export a fresh JSON backup and try again."
-            : "Shorten the document or split it, then import again."
-        }`,
-        "error",
-      );
-      return;
-    }
-
-    if (kind === "json") {
-      try {
-        const text = (await file.text()).replace(/^\uFEFF/, "");
-        await importJson(file, text);
-      } catch (error) {
-        const message =
-          error instanceof ResumeValidationError
-            ? error.message
-            : "The file could not be read. Check that it is an AETHER // CV JSON export.";
-        onNotify(`Import failed: ${message}`, "error");
-      }
-      return;
-    }
-
-    // PDF, Word .docx, and plain text: extract in the browser, then open the review dialog.
     setImporting(true);
     try {
-      const text = await extractTextFromFile(file, kind);
-      // LinkedIn's "Save to PDF" export has its own layout: read it with the dedicated parser,
-      // then fall back to the generic resume parser if the file does not match.
-      if (kind === "pdf" && isLinkedInResumeText(text)) {
-        try {
-          const parsed = parseLinkedInResume(text);
-          onPreviewImport(parsed, file.name, "linkedin");
-          return;
-        } catch {
-          // Fall through to the generic parser below.
-        }
-      }
-      const parsed = parseResumeText(text);
-      onPreviewImport(parsed, file.name);
-    } catch (error) {
-      const message =
-        error instanceof FileExtractionError || error instanceof ResumeTextError
-          ? error.message
-          : `“${file.name}” could not be read. Check that the file opens normally, export it again, and retry.`;
-      onNotify(`Import failed: ${message}`, "error");
+      await importResumeFile(file, { onPreviewImport, onNotify });
     } finally {
       setImporting(false);
     }
@@ -259,9 +108,9 @@ export function TopBar({
       <motion.button
         type="button"
         className="brand brand-btn"
-        onClick={onOpenIntro}
-        aria-label={`${APP_NAME}, version ${APP_VERSION}. Open the intro screen.`}
-        title="Open the intro screen"
+        onClick={onOpenWizard}
+        aria-label={`${APP_NAME}, version ${APP_VERSION}. Open the welcome wizard.`}
+        title="Open the welcome wizard"
         whileHover={DETENTS.hoverSubtle}
         whileTap={DETENTS.press}
         transition={SPRINGS.snappy}
@@ -297,8 +146,8 @@ export function TopBar({
           type="button"
           className="telemetry-item telemetry-trigger"
           onClick={onOpenAts}
-          title="Open the ATS analyzer"
-          aria-label={`ATS readability ${report.readability} out of 100. Open ATS analyzer.`}
+          title="Open the CV Doctor (ATS analyzer)"
+          aria-label={`ATS readability ${report.readability} out of 100. Open CV Doctor.`}
           whileHover={DETENTS.hoverSubtle}
           whileTap={DETENTS.press}
           transition={SPRINGS.detent}
@@ -322,7 +171,34 @@ export function TopBar({
 
       <MotionSwitch reduced={motionReduced} locked={motionLocked} onChange={onMotionReducedChange} />
 
-      <div className="top-actions" role="group" aria-label="Resume file actions">
+      <div className="top-actions" role="group" aria-label="Resume actions">
+        <div className="history-cluster" role="group" aria-label="Undo and redo">
+          <motion.button
+            type="button"
+            className="btn btn-ghost top-icon-btn history-btn"
+            onClick={onUndo}
+            disabled={!canUndo}
+            aria-label="Undo last edit"
+            title="Undo (Ctrl / ⌘ + Z)"
+            whileTap={canUndo ? DETENTS.press : undefined}
+            transition={SPRINGS.detent}
+          >
+            <Undo2 size={15} aria-hidden="true" />
+          </motion.button>
+          <motion.button
+            type="button"
+            className="btn btn-ghost top-icon-btn history-btn"
+            onClick={onRedo}
+            disabled={!canRedo}
+            aria-label="Redo undone edit"
+            title="Redo (Ctrl / ⌘ + Shift + Z)"
+            whileTap={canRedo ? DETENTS.press : undefined}
+            transition={SPRINGS.detent}
+          >
+            <Redo2 size={15} aria-hidden="true" />
+          </motion.button>
+        </div>
+
         <motion.button
           type="button"
           whileTap={DETENTS.press}
@@ -331,8 +207,8 @@ export function TopBar({
           onClick={() => fileInputRef.current?.click()}
           disabled={importing}
           aria-busy={importing}
-          aria-label="Import a resume from JSON, PDF, Word, or text"
-          title="Import JSON, PDF, Word (.docx), or text"
+          aria-label="Import a resume from JSON, PDF, Word, text or an image"
+          title="Import JSON, PDF, Word (.docx), text, HTML or an image (OCR)"
         >
           {importing ? (
             <LoaderCircle size={15} className="spin" aria-hidden="true" />
@@ -346,12 +222,12 @@ export function TopBar({
           whileTap={DETENTS.press}
           transition={SPRINGS.detent}
           className="btn btn-ghost top-icon-btn"
-          onClick={handleExport}
-          aria-label="Export resume as JSON"
-          title="Export a JSON backup"
+          onClick={onOpenTemplateFont}
+          aria-label="Change template or font"
+          title="Change template / font"
         >
-          <Download size={15} aria-hidden="true" />
-          <span className="top-btn-label">Export</span>
+          <LayoutTemplate size={15} aria-hidden="true" />
+          <span className="top-btn-label">Template</span>
         </motion.button>
         <InstallAppButton onNotify={onNotify} />
         <motion.button
@@ -366,18 +242,7 @@ export function TopBar({
           <Info size={15} aria-hidden="true" />
           <span className="top-btn-label">About</span>
         </motion.button>
-        <motion.button
-          type="button"
-          className="btn btn-primary top-print-btn"
-          onClick={onPrint}
-          whileTap={DETENTS.press}
-          transition={SPRINGS.detent}
-          aria-label="Print or save as PDF"
-          title="Print or save as PDF"
-        >
-          <Printer size={15} aria-hidden="true" />
-          <span className="top-print-label">Print / Save PDF</span>
-        </motion.button>
+        <ExportMenu onPrint={onPrint} onNotify={onNotify} onOpen={onExportOpen} />
       </div>
 
       <input

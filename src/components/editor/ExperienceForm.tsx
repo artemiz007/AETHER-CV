@@ -297,32 +297,30 @@ export function ExperienceForm({
               </header>
 
               <div className="item-body">
-                <div className="form-grid cols-2">
-                  <TextField
-                    label="Role title"
-                    value={exp.role}
-                    onValueChange={(value) => updateExperience(exp.id, { role: value })}
-                    placeholder="Senior Product Engineer"
-                    maxLength={TEXT_LIMITS.short}
-                  />
-                  <TextField
-                    label="Company"
-                    value={exp.company}
-                    onValueChange={(value) => updateExperience(exp.id, { company: value })}
-                    placeholder="Arcade Payments"
-                    maxLength={TEXT_LIMITS.short}
-                  />
-                </div>
+                <TextField
+                  label="Role title"
+                  value={exp.role}
+                  onValueChange={(value) => updateExperience(exp.id, { role: value })}
+                  placeholder="Senior Product Engineer"
+                  maxLength={TEXT_LIMITS.short}
+                />
+                <TextField
+                  label="Company"
+                  value={exp.company}
+                  onValueChange={(value) => updateExperience(exp.id, { company: value })}
+                  placeholder="Arcade Payments"
+                  maxLength={TEXT_LIMITS.short}
+                />
 
-                <div className="form-grid cols-3">
-                  <TextField
-                    label="Location"
-                    value={exp.location}
-                    onValueChange={(value) => updateExperience(exp.id, { location: value })}
-                    placeholder="San Francisco, CA"
-                    optional
-                    maxLength={TEXT_LIMITS.short}
-                  />
+                <TextField
+                  label="Location"
+                  value={exp.location}
+                  onValueChange={(value) => updateExperience(exp.id, { location: value })}
+                  placeholder="San Francisco, CA"
+                  optional
+                  maxLength={TEXT_LIMITS.short}
+                />
+                <div className="form-grid cols-2">
                   <TextField
                     label="Start"
                     value={exp.startDate}
